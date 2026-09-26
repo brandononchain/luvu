@@ -214,6 +214,15 @@ private struct PlanItemCompletionPatch: Encodable {
     enum CodingKeys: String, CodingKey {
         case completedAt = "completed_at"
     }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let completedAt {
+            try container.encode(completedAt, forKey: .completedAt)
+        } else {
+            try container.encodeNil(forKey: .completedAt)
+        }
+    }
 }
 
 private struct PlanTimingPatch: Encodable {
