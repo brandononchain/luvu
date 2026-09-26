@@ -23,7 +23,7 @@ public struct SharedMemory: Identifiable, Codable, Equatable, Sendable {
     public var visibility: MemoryVisibility
     public var sourceLabel: String?
     public var confidence: Double
-    public var createdBy: UUID
+    public var createdBy: UUID?
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -47,7 +47,7 @@ public struct SharedMemory: Identifiable, Codable, Equatable, Sendable {
         visibility: MemoryVisibility = .shared,
         sourceLabel: String? = nil,
         confidence: Double = 1,
-        createdBy: UUID,
+        createdBy: UUID?,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
