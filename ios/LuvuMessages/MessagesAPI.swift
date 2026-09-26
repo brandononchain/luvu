@@ -21,6 +21,8 @@ actor MessagesAPI {
         self.apiKey = apiKey
     }
 
+    // MARK: - Capture
+
     func extract(text: String) async throws -> [SharedItemProposal] {
         var request = URLRequest(
             url: baseURL.appending(path: "/functions/v1/extract-shared-items")
@@ -28,7 +30,7 @@ actor MessagesAPI {
         request.httpMethod = "POST"
         addHeaders(to: &request)
 
-        request.httpBody = try JSONEncoder().encode(
+        request.httpBody = try JSONEncoder.luvu.encode(
             ExtractionTransportRequest(
                 householdID: snapshot.householdID,
                 sourceText: text,
@@ -37,67 +39,9 @@ actor MessagesAPI {
         )
 
         let data = try await perform(request)
-        return try JSONDecoder.luvu.decode(ExtractionTransportResponse.self, from: data).proposals
-    }
-
-    func fetchItem(id: UUID) async throws -> TranscriptItem {
-        var components = URLComponents(
-            url: baseURL.appending(path: "/rest/v1/shared_items"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
-            URLQueryItem(
-                name: "select",
-                value: "id,title,kind,status,due_at,starts_at,location_name"
-            ),
-            URLQueryItem(name: "limit", value: "1")
-        ]
-
-        var request = URLRequest(url: components.url!)
-        addHeaders(to: &request)
-
-        let data = try await perform(request)
-        guard let item = try JSONDecoder.luvu
-            .decode([TranscriptItem].self, from: data)
-            .first
-        else {
-            throw APIError.emptyResponse
-        }
-
-        return item
-    }
-
-    func completeItem(id: UUID) async throws -> TranscriptItem {
-        var components = URLComponents(
-            url: baseURL.appending(path: "/rest/v1/shared_items"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "id", value: "eq.\(id.uuidString)")
-        ]
-
-        var request = URLRequest(url: components.url!)
-        request.httpMethod = "PATCH"
-        addHeaders(to: &request)
-        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
-
-        request.httpBody = try JSONEncoder.luvu.encode(
-            TranscriptCompletionPatch(
-                status: "completed",
-                completedAt: .now
-            )
-        )
-
-        let data = try await perform(request)
-        guard let item = try JSONDecoder.luvu
-            .decode([TranscriptItem].self, from: data)
-            .first
-        else {
-            throw APIError.emptyResponse
-        }
-
-        return item
+        return try JSONDecoder.luvu
+            .decode(ExtractionTransportResponse.self, from: data)
+            .proposals
     }
 
     func create(proposal: SharedItemProposal) async throws -> CreatedItem {
@@ -117,6 +61,7 @@ actor MessagesAPI {
         case .me:
             assigneeType = "member"
             assigneeUserID = snapshot.userID
+
         case .partner:
             if let partnerID = members.first(where: { $0.userID != snapshot.userID })?.userID {
                 assigneeType = "member"
@@ -125,9 +70,11 @@ actor MessagesAPI {
                 assigneeType = "unassigned"
                 assigneeUserID = nil
             }
+
         case .together:
             assigneeType = "together"
             assigneeUserID = nil
+
         case .unassigned:
             assigneeType = "unassigned"
             assigneeUserID = nil
@@ -156,26 +103,157 @@ actor MessagesAPI {
         )
 
         let data = try await perform(request)
-        guard let item = try JSONDecoder.luvu.decode([CreatedItem].self, from: data).first else {
+        guard var item = try JSONDecoder.luvu
+            .decode([CreatedItem].self, from: data)
+            .first
+        else {
             throw APIError.emptyResponse
         }
 
         if kind == .plan {
-            try await createPlan(proposal: proposal, title: title)
+            let planID = try await createPlan(
+                proposal: proposal,
+                title: title
+            )
+            try await linkItem(item.id, toPlan: planID)
+            item.planID = planID
         } else if kind == .remember {
-            try await createMemory(proposal: proposal, title: title)
+            try await createMemory(
+                proposal: proposal,
+                title: title
+            )
         }
 
         return item
     }
 
+    // MARK: - Transcript live state
+
+    func fetchSnapshot(id: UUID) async throws -> TranscriptSnapshot {
+        let item = try await fetchItem(id: id)
+
+        let progress: PlanProgress?
+        if let planID = item.planID {
+            progress = try await fetchPlanProgress(planID: planID)
+        } else {
+            progress = nil
+        }
+
+        return TranscriptSnapshot(
+            item: item,
+            planProgress: progress
+        )
+    }
+
+    func completeItem(id: UUID) async throws -> TranscriptSnapshot {
+        var request = try itemRequest(id: id)
+        request.httpMethod = "PATCH"
+        addHeaders(to: &request)
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder.luvu.encode(
+            TranscriptCompletionPatch(
+                status: "completed",
+                completedAt: .now
+            )
+        )
+
+        _ = try await perform(request)
+        return try await fetchSnapshot(id: id)
+    }
+
+    func respondToAsk(
+        id: UUID,
+        answer: AskAnswer
+    ) async throws -> TranscriptSnapshot {
+        var request = try itemRequest(id: id)
+        request.httpMethod = "PATCH"
+        addHeaders(to: &request)
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            AskResponsePatch(
+                status: answer == .later ? "snoozed" : "completed",
+                responseText: answer.rawValue,
+                responseUserID: snapshot.userID,
+                responseAt: .now,
+                completedAt: answer == .later ? nil : .now
+            )
+        )
+
+        _ = try await perform(request)
+        return try await fetchSnapshot(id: id)
+    }
+
+    func updateTitle(
+        id: UUID,
+        title: String
+    ) async throws -> TranscriptSnapshot {
+        var request = try itemRequest(id: id)
+        request.httpMethod = "PATCH"
+        addHeaders(to: &request)
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try JSONEncoder.luvu.encode(
+            TranscriptTitlePatch(title: title)
+        )
+
+        _ = try await perform(request)
+        return try await fetchSnapshot(id: id)
+    }
+
+    private func fetchItem(id: UUID) async throws -> TranscriptItem {
+        var request = try itemRequest(id: id)
+        addHeaders(to: &request)
+
+        let data = try await perform(request)
+        guard let item = try JSONDecoder.luvu
+            .decode([TranscriptItem].self, from: data)
+            .first
+        else {
+            throw APIError.emptyResponse
+        }
+
+        return item
+    }
+
+    private func fetchPlanProgress(planID: UUID) async throws -> PlanProgress {
+        var components = URLComponents(
+            url: baseURL.appending(path: "/rest/v1/plan_items"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "plan_id", value: "eq.\(planID.uuidString)"),
+            URLQueryItem(name: "select", value: "id,title,completed_at,sort_order"),
+            URLQueryItem(name: "order", value: "sort_order.asc")
+        ]
+
+        var request = URLRequest(url: components.url!)
+        addHeaders(to: &request)
+
+        let data = try await perform(request)
+        let items = try JSONDecoder.luvu.decode(
+            [TranscriptPlanItem].self,
+            from: data
+        )
+
+        return PlanProgress(
+            completed: items.filter { $0.completedAt != nil }.count,
+            total: items.count,
+            nextTitle: items.first(where: { $0.completedAt == nil })?.title
+        )
+    }
+
+    // MARK: - First-class plan / memory creation
+
     private func createPlan(
         proposal: SharedItemProposal,
         title: String
-    ) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/rest/v1/plans"))
+    ) async throws -> UUID {
+        var request = URLRequest(
+            url: baseURL.appending(path: "/rest/v1/plans")
+        )
         request.httpMethod = "POST"
         addHeaders(to: &request)
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 
         request.httpBody = try JSONEncoder.luvu.encode(
             CreatePlanRequest(
@@ -189,6 +267,27 @@ actor MessagesAPI {
             )
         )
 
+        let data = try await perform(request)
+        guard let plan = try JSONDecoder.luvu
+            .decode([CreatedPlan].self, from: data)
+            .first
+        else {
+            throw APIError.emptyResponse
+        }
+
+        return plan.id
+    }
+
+    private func linkItem(
+        _ itemID: UUID,
+        toPlan planID: UUID
+    ) async throws {
+        var request = try itemRequest(id: itemID)
+        request.httpMethod = "PATCH"
+        addHeaders(to: &request)
+        request.httpBody = try JSONEncoder.luvu.encode(
+            PlanLinkPatch(planID: planID)
+        )
         _ = try await perform(request)
     }
 
@@ -196,7 +295,9 @@ actor MessagesAPI {
         proposal: SharedItemProposal,
         title: String
     ) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/rest/v1/shared_memories"))
+        var request = URLRequest(
+            url: baseURL.appending(path: "/rest/v1/shared_memories")
+        )
         request.httpMethod = "POST"
         addHeaders(to: &request)
 
@@ -216,40 +317,97 @@ actor MessagesAPI {
         _ = try await perform(request)
     }
 
+    // MARK: - Helpers
+
+    private func itemRequest(id: UUID) throws -> URLRequest {
+        var components = URLComponents(
+            url: baseURL.appending(path: "/rest/v1/shared_items"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
+            URLQueryItem(
+                name: "select",
+                value: [
+                    "id",
+                    "title",
+                    "kind",
+                    "status",
+                    "due_at",
+                    "starts_at",
+                    "location_name",
+                    "plan_id",
+                    "response_text",
+                    "response_user_id",
+                    "response_at",
+                    "preparation_minutes",
+                    "travel_minutes",
+                    "target_arrival_at"
+                ].joined(separator: ",")
+            ),
+            URLQueryItem(name: "limit", value: "1")
+        ]
+
+        guard let url = components.url else {
+            throw APIError.invalidResponse
+        }
+
+        return URLRequest(url: url)
+    }
+
     private func householdMembers() async throws -> [Member] {
         var components = URLComponents(
             url: baseURL.appending(path: "/rest/v1/household_members"),
             resolvingAgainstBaseURL: false
         )!
         components.queryItems = [
-            URLQueryItem(name: "household_id", value: "eq.\(snapshot.householdID.uuidString)"),
-            URLQueryItem(name: "select", value: "user_id,display_name")
+            URLQueryItem(
+                name: "household_id",
+                value: "eq.\(snapshot.householdID.uuidString)"
+            ),
+            URLQueryItem(
+                name: "select",
+                value: "user_id,display_name"
+            )
         ]
 
         var request = URLRequest(url: components.url!)
         addHeaders(to: &request)
+
         let data = try await perform(request)
         return try JSONDecoder.luvu.decode([Member].self, from: data)
     }
 
     private func addHeaders(to request: inout URLRequest) {
         request.setValue(apiKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(snapshot.accessToken)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(
+            "Bearer \(snapshot.accessToken)",
+            forHTTPHeaderField: "Authorization"
+        )
+        request.setValue(
+            "application/json",
+            forHTTPHeaderField: "Content-Type"
+        )
+        request.setValue(
+            "application/json",
+            forHTTPHeaderField: "Accept"
+        )
     }
 
     private func perform(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: request)
+
         guard let http = response as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
+
         guard 200..<300 ~= http.statusCode else {
             throw APIError.server(
                 status: http.statusCode,
                 body: String(data: data, encoding: .utf8) ?? ""
             )
         }
+
         return data
     }
 
@@ -262,15 +420,22 @@ actor MessagesAPI {
 
         var errorDescription: String? {
             switch self {
-            case .missingConfiguration: return "luvu is not configured yet."
-            case .invalidProposal: return "luvu needs a little more detail."
-            case .invalidResponse: return "luvu could not reach your shared space."
-            case .emptyResponse: return "luvu did not receive the saved item."
-            case let .server(status, _): return "luvu server error (\(status))."
+            case .missingConfiguration:
+                return "luvu is not configured yet."
+            case .invalidProposal:
+                return "luvu needs a little more detail."
+            case .invalidResponse:
+                return "luvu could not reach your shared space."
+            case .emptyResponse:
+                return "luvu did not receive the saved item."
+            case let .server(status, _):
+                return "luvu server error (\(status))."
             }
         }
     }
 }
+
+// MARK: - Transport
 
 private struct ExtractionTransportRequest: Encodable {
     let householdID: UUID
@@ -329,7 +494,8 @@ private struct CreatePlanRequest: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case householdID = "household_id"
-        case title, notes
+        case title
+        case notes
         case startsAt = "starts_at"
         case locationName = "location_name"
         case status
@@ -349,10 +515,65 @@ private struct CreateMemoryRequest: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case householdID = "household_id"
-        case kind, key, value, visibility
+        case kind
+        case key
+        case value
+        case visibility
         case sourceLabel = "source_label"
         case confidence
         case createdBy = "created_by"
+    }
+}
+
+struct CreatedItem: Decodable, Sendable {
+    let id: UUID
+    let title: String
+    let kind: String
+    var planID: UUID?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case kind
+        case planID = "plan_id"
+    }
+}
+
+private struct CreatedPlan: Decodable {
+    let id: UUID
+}
+
+struct TranscriptSnapshot: Sendable {
+    let item: TranscriptItem
+    let planProgress: PlanProgress?
+
+    var leaveBy: Date? {
+        guard
+            item.travelMinutes > 0,
+            let arrival = item.targetArrivalAt ?? item.startsAt
+        else {
+            return nil
+        }
+
+        return arrival.addingTimeInterval(
+            TimeInterval(-item.travelMinutes * 60)
+        )
+    }
+
+    var minutesUntilLeave: Int? {
+        guard let leaveBy else { return nil }
+        return Int(ceil(leaveBy.timeIntervalSinceNow / 60))
+    }
+}
+
+struct PlanProgress: Sendable {
+    let completed: Int
+    let total: Int
+    let nextTitle: String?
+
+    var fraction: Double {
+        guard total > 0 else { return 0 }
+        return Double(completed) / Double(total)
     }
 }
 
@@ -364,6 +585,13 @@ struct TranscriptItem: Decodable, Sendable {
     let dueAt: Date?
     let startsAt: Date?
     let locationName: String?
+    let planID: UUID?
+    let responseText: String?
+    let responseUserID: UUID?
+    let responseAt: Date?
+    let preparationMinutes: Int
+    let travelMinutes: Int
+    let targetArrivalAt: Date?
 
     var isCompleted: Bool {
         status == "completed"
@@ -381,11 +609,41 @@ struct TranscriptItem: Decodable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, kind, status
+        case id
+        case title
+        case kind
+        case status
         case dueAt = "due_at"
         case startsAt = "starts_at"
         case locationName = "location_name"
+        case planID = "plan_id"
+        case responseText = "response_text"
+        case responseUserID = "response_user_id"
+        case responseAt = "response_at"
+        case preparationMinutes = "preparation_minutes"
+        case travelMinutes = "travel_minutes"
+        case targetArrivalAt = "target_arrival_at"
     }
+}
+
+private struct TranscriptPlanItem: Decodable {
+    let id: UUID
+    let title: String
+    let completedAt: Date?
+    let sortOrder: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case completedAt = "completed_at"
+        case sortOrder = "sort_order"
+    }
+}
+
+enum AskAnswer: String, Sendable {
+    case yes = "Yes"
+    case no = "No"
+    case later = "Later"
 }
 
 private struct TranscriptCompletionPatch: Encodable {
@@ -398,13 +656,45 @@ private struct TranscriptCompletionPatch: Encodable {
     }
 }
 
-struct CreatedItem: Decodable, Sendable {
-    let id: UUID
-    let title: String
-    let kind: String
+private struct AskResponsePatch: Encodable {
+    let status: String
+    let responseText: String
+    let responseUserID: UUID
+    let responseAt: Date
+    let completedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, kind
+        case status
+        case responseText = "response_text"
+        case responseUserID = "response_user_id"
+        case responseAt = "response_at"
+        case completedAt = "completed_at"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(status, forKey: .status)
+        try container.encode(responseText, forKey: .responseText)
+        try container.encode(responseUserID, forKey: .responseUserID)
+        try container.encode(responseAt, forKey: .responseAt)
+
+        if let completedAt {
+            try container.encode(completedAt, forKey: .completedAt)
+        } else {
+            try container.encodeNil(forKey: .completedAt)
+        }
+    }
+}
+
+private struct TranscriptTitlePatch: Encodable {
+    let title: String
+}
+
+private struct PlanLinkPatch: Encodable {
+    let planID: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case planID = "plan_id"
     }
 }
 
