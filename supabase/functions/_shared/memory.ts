@@ -20,6 +20,19 @@ export type MemoryContext = {
   text: string;
 };
 
+export type MemoryDocumentInput = {
+  householdID: string;
+  ownerUserID?: string | null;
+  visibility: "shared" | "privateToCreator";
+  sourceType: string;
+  sourceID: string;
+  title?: string | null;
+  content: string;
+  confidence?: number;
+  importance?: number;
+  metadata?: Record<string, unknown>;
+};
+
 export function userSupabase(
   authorization: string
 ): SupabaseClient {
@@ -42,6 +55,18 @@ export function userSupabase(
 export async function embedText(
   text: string
 ): Promise<number[]> {
+  const embeddings = await embedTexts([text]);
+  guardEmbeddings(embeddings, 1);
+  return embeddings[0];
+}
+
+export async function embedTexts(
+  texts: string[]
+): Promise<number[][]> {
+  if (texts.length === 0) {
+    return [];
+  }
+
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) {
     throw new Error("ai_not_configured");
@@ -61,7 +86,7 @@ export async function embedText(
       },
       body: JSON.stringify({
         model,
-        input: text,
+        input: texts,
         encoding_format: "float"
       })
     }
@@ -77,13 +102,12 @@ export async function embedText(
   }
 
   const payload = await response.json();
-  const embedding = payload?.data?.[0]?.embedding;
+  const rows = [...(payload?.data ?? [])]
+    .sort((a, b) => a.index - b.index)
+    .map((row) => row.embedding);
 
-  if (!Array.isArray(embedding)) {
-    throw new Error("empty_embedding");
-  }
-
-  return embedding;
+  guardEmbeddings(rows, texts.length);
+  return rows;
 }
 
 export async function retrieveMemoryContext(
@@ -141,7 +165,11 @@ export async function retrieveMemoryContext(
           const label = match.title
             ? `${match.title}: `
             : "";
-          return `${index + 1}. [${match.source_type}] ${label}${match.content}`;
+
+          return (
+            `${index + 1}. [${match.source_type}] `
+            + `${label}${match.content}`
+          );
         })
       ].join("\n");
 
@@ -150,63 +178,121 @@ export async function retrieveMemoryContext(
 
 export async function upsertMemoryDocument(
   supabase: SupabaseClient,
-  input: {
-    householdID: string;
-    ownerUserID?: string | null;
-    visibility: "shared" | "privateToCreator";
-    sourceType: string;
-    sourceID: string;
-    title?: string | null;
-    content: string;
-    confidence?: number;
-    importance?: number;
-    metadata?: Record<string, unknown>;
-  }
+  input: MemoryDocumentInput
 ): Promise<string> {
-  const embedding = await embedText(input.content);
+  const ids = await upsertMemoryDocuments(
+    supabase,
+    [input]
+  );
+
+  guardMemoryIDs(ids, 1);
+  return ids[0];
+}
+
+export async function upsertMemoryDocuments(
+  supabase: SupabaseClient,
+  inputs: MemoryDocumentInput[]
+): Promise<string[]> {
+  if (inputs.length === 0) {
+    return [];
+  }
+
+  const embeddings = await embedTexts(
+    inputs.map((input) => input.content)
+  );
+
   const model =
     Deno.env.get("OPENAI_EMBEDDING_MODEL")
     ?? "text-embedding-3-small";
 
+  const rows = inputs.map((input, index) => ({
+    household_id: input.householdID,
+    owner_user_id: input.ownerUserID ?? null,
+    visibility: input.visibility,
+    source_type: input.sourceType,
+    source_id: input.sourceID,
+    title: input.title ?? null,
+    content: input.content,
+    embedding: embeddings[index],
+    embedding_model: model,
+    confidence: input.confidence ?? 1,
+    importance: input.importance ?? 0.5,
+    metadata: input.metadata ?? {}
+  }));
+
   const { data, error } = await supabase
     .from("memory_documents")
     .upsert(
+      rows,
       {
-        household_id: input.householdID,
-        owner_user_id: input.ownerUserID ?? null,
-        visibility: input.visibility,
-        source_type: input.sourceType,
-        source_id: input.sourceID,
-        title: input.title ?? null,
-        content: input.content,
-        embedding,
-        embedding_model: model,
-        confidence: input.confidence ?? 1,
-        importance: input.importance ?? 0.5,
-        metadata: input.metadata ?? {}
-      },
-      {
-        onConflict: "household_id,source_type,source_id"
+        onConflict:
+          "household_id,source_type,source_id"
       }
     )
-    .select("id")
-    .single();
+    .select("id,source_type,source_id");
 
-  if (error || !data?.id) {
-    console.error("Memory index error", error);
+  if (error || !data) {
+    console.error("Memory batch index error", error);
     throw new Error("memory_index_failed");
   }
 
-  return data.id;
+  const idsByKey = new Map<string, string>();
+
+  for (const row of data) {
+    idsByKey.set(
+      `${row.source_type}:${row.source_id}`,
+      row.id
+    );
+  }
+
+  const ids = inputs.map((input) =>
+    idsByKey.get(
+      `${input.sourceType}:${input.sourceID}`
+    )
+  );
+
+  if (ids.some((id) => !id)) {
+    throw new Error("memory_index_incomplete");
+  }
+
+  return ids as string[];
 }
 
-async function sha256(value: string): Promise<string> {
+function guardEmbeddings(
+  embeddings: unknown[],
+  expected: number
+): asserts embeddings is number[][] {
+  if (
+    embeddings.length !== expected
+    || embeddings.some(
+      (embedding) => !Array.isArray(embedding)
+    )
+  ) {
+    throw new Error("empty_embedding");
+  }
+}
+
+function guardMemoryIDs(
+  ids: string[],
+  expected: number
+): void {
+  if (ids.length !== expected) {
+    throw new Error("memory_index_incomplete");
+  }
+}
+
+async function sha256(
+  value: string
+): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(value)
   );
 
   return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .map(
+      (byte) =>
+        byte.toString(16).padStart(2, "0")
+    )
     .join("");
 }
