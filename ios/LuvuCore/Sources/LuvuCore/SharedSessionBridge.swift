@@ -3,6 +3,7 @@ import Foundation
 public struct SharedSessionSnapshot: Codable, Sendable {
     public let accessToken: String
     public let refreshToken: String
+    public let userID: UUID
     public let householdID: UUID
     public let partnerName: String?
     public let expiresAt: Date?
@@ -10,12 +11,14 @@ public struct SharedSessionSnapshot: Codable, Sendable {
     public init(
         accessToken: String,
         refreshToken: String,
+        userID: UUID,
         householdID: UUID,
         partnerName: String?,
         expiresAt: Date?
     ) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
+        self.userID = userID
         self.householdID = householdID
         self.partnerName = partnerName
         self.expiresAt = expiresAt
