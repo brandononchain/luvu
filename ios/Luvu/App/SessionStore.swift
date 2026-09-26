@@ -20,10 +20,12 @@ final class SessionStore: ObservableObject {
     @Published var errorMessage: String?
     @Published var deepLinkedItemID: UUID?
     @Published var deepLinkedPlanID: UUID?
+    @Published var sharedLifeRevision = 0
 
     private let supabase = SupabaseProvider.client
     private var itemRealtimeTask: Task<Void, Never>?
     private var memberRealtimeTask: Task<Void, Never>?
+    private var sharedLifeRealtimeTask: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
     private var realtimeHouseholdID: UUID?
 
@@ -300,6 +302,7 @@ final class SessionStore: ObservableObject {
         }
 
         householdID = current
+        await replayOfflineMutations()
 
         let rows: [SharedItemRecord] = try await supabase
             .from("shared_items")
@@ -310,7 +313,6 @@ final class SessionStore: ObservableObject {
             .value
 
         items = rows.map { $0.domain(currentUserID: userID) }
-        await replayOfflineMutations()
 
         if let partner = try await fetchPartner() {
             partnerName = partner.displayName
@@ -481,14 +483,81 @@ final class SessionStore: ObservableObject {
 
             await supabase.removeChannel(channel)
         }
+
+        sharedLifeRealtimeTask = Task { [weak self] in
+            guard let self else { return }
+
+            let channel = supabase.channel("shared-life-\(householdID.uuidString)")
+            let planChanges = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "plans",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+            let itemChanges = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "plan_items",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+            let memoryChanges = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "shared_memories",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+            let momentChanges = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "moments",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+
+            await channel.subscribe()
+
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    for await _ in planChanges {
+                        guard !Task.isCancelled else { break }
+                        await self.bumpSharedLifeRevision()
+                    }
+                }
+                group.addTask {
+                    for await _ in itemChanges {
+                        guard !Task.isCancelled else { break }
+                        await self.bumpSharedLifeRevision()
+                    }
+                }
+                group.addTask {
+                    for await _ in memoryChanges {
+                        guard !Task.isCancelled else { break }
+                        await self.bumpSharedLifeRevision()
+                    }
+                }
+                group.addTask {
+                    for await _ in momentChanges {
+                        guard !Task.isCancelled else { break }
+                        await self.bumpSharedLifeRevision()
+                    }
+                }
+            }
+
+            await supabase.removeChannel(channel)
+        }
     }
 
     private func stopRealtime() {
         itemRealtimeTask?.cancel()
         memberRealtimeTask?.cancel()
+        sharedLifeRealtimeTask?.cancel()
         itemRealtimeTask = nil
         memberRealtimeTask = nil
+        sharedLifeRealtimeTask = nil
         realtimeHouseholdID = nil
+    }
+
+    private func bumpSharedLifeRevision() {
+        sharedLifeRevision &+= 1
     }
 
     private func replace(_ item: SharedItem) {
