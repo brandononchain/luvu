@@ -5,6 +5,7 @@ public enum SuggestionKind: String, Codable, Sendable {
     case openLoop
     case planTemplate
     case weeklyPreview
+    case littleMoment
     case clarification
 }
 
