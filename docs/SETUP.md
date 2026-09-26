@@ -1,12 +1,13 @@
-# Local + Supabase setup
+# Local + production setup
 
 ## Requirements
 
-- Xcode 26+
-- Swift 6.2+
+- macOS with current Xcode
+- Swift 6.2 compatible toolchain
 - XcodeGen
-- dedicated Supabase project
+- dedicated Supabase project for luvu
 - OpenAI API key stored only as a Supabase Edge Function secret
+- Apple Developer account for App Group / Messages / Sign in with Apple / APNs
 
 ## iOS configuration
 
@@ -14,12 +15,14 @@ Provide these Xcode build settings:
 
 ```
 SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_ANON_KEY=<publishable-or-legacy-anon-key>
+SUPABASE_ANON_KEY=<sb_publishable_... or supported legacy anon key>
 ```
 
-Do not add a Supabase secret/service-role key to the app.
+Despite the historical setting name, prefer a modern **publishable** Supabase key for the app.
 
-Generate the Xcode project:
+Never put a Supabase secret/service-role key or OpenAI API key in the iOS bundle.
+
+Generate the project:
 
 ```bash
 cd ios
@@ -28,43 +31,97 @@ xcodegen generate
 
 ## Database
 
-Apply, in order:
+Apply in order:
 
-1. `supabase/migrations/0001_initial.sql`
-2. `supabase/migrations/0002_pairing_realtime.sql`
-3. `supabase/migrations/0003_m2_hardening.sql`
+1. `0001_initial.sql`
+2. `0002_pairing_realtime.sql`
+3. `0003_m2_hardening.sql`
+4. `0004_shared_life_layers.sql`
+5. `0005_reliability_privacy.sql`
+6. `0006_moments_storage.sql`
+7. `0007_intelligence_feedback.sql`
+8. `0008_ai_usage_guardrails.sql`
+9. `0009_account_deletion_semantics.sql`
+10. `0010_ai_retention_defaults.sql`
 
-Then verify:
-- RLS is enabled on all public luvu tables
-- authenticated has the intended table grants
-- `shared_items` and `household_members` are in the Realtime publication
-- two users from different households cannot read each other's rows
+Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
-## Edge Function
+Verify:
+- RLS enabled on every exposed luvu table
+- explicit authenticated grants are present
+- unrelated households cannot read or mutate each other
+- private memories remain creator-only
+- private Moment assets cannot be read by another household
+- privileged RPCs are not executable by `anon` / `PUBLIC`
+- Realtime publication contains the intended shared-life tables
 
-Deploy:
+## Edge Functions
 
-`supabase/functions/extract-shared-items/index.ts`
+Deploy with JWT verification enabled:
 
-JWT verification must remain enabled.
+```
+extract-shared-items
+shared-life-suggestions
+delete-account
+```
 
-Set:
+Server-side secrets:
 
 ```
 OPENAI_API_KEY=...
 OPENAI_EXTRACTION_MODEL=gpt-5.6-luna
+OPENAI_SUGGESTION_MODEL=gpt-5.6-luna
+SUPABASE_SERVICE_ROLE_KEY=...   # delete-account only
 ```
+
+## Supabase Auth
+
+Enable:
+- Email/password
+- Apple provider
+
+Configure Apple provider credentials in Supabase and the matching Sign in with Apple capability in Apple Developer.
+
+## Apple capabilities
+
+Configure the production bundle identifiers with:
+- App Groups: `group.my.luvu.shared`
+- Sign in with Apple
+- Push Notifications
+- Messages extension
+
+The checked-in entitlements are code configuration; they still require matching Apple Developer provisioning.
 
 ## Two-device smoke test
 
-1. Device A creates an account.
-2. Device A creates a luvu household and shares its invite code.
-3. Device B creates a separate account.
-4. Device B accepts the code.
-5. Both screens transition to the shared home.
-6. Device A captures: “Pick up Ava at 4 and grab groceries after.”
-7. Verify proposal review appears before creation.
-8. Confirm the proposals.
-9. Verify Device B receives the shared items via Realtime.
-10. Complete one item on Device B.
-11. Verify Device A reflects the completion.
+1. Install on two physical iPhones.
+2. Create two accounts.
+3. Pair with one invite.
+4. Verify automatic Realtime transition to the shared home.
+5. Open luvu inside the pair's iMessage conversation.
+6. Capture: “Pick up Ava at 4 and grab groceries after.”
+7. Verify proposal review occurs before writing.
+8. Confirm and verify the luvu card is inserted.
+9. Verify both apps show the shared items.
+10. Complete an item on Device B and verify Device A reconciles.
+11. Test completion while offline, reconnect, and verify replay/idempotency.
+12. Create a Plan from iMessage and verify it appears in Plans.
+13. Add plan subtasks and save timing.
+14. Add the plan to Calendar and verify get-ready/leave reminders.
+15. Add/edit/delete a Memory and verify provenance.
+16. Add a note and private photo to Moments; verify signed display on both paired devices.
+17. Disable weekly preview/little moments and verify suggestions respect those preferences.
+18. Dismiss a suggestion and verify the exact suggestion is not repeated.
+19. Export household data.
+20. Delete an account and verify the remaining partner retains shared content cleanly.
+21. Sign out and verify the Messages extension no longer uses the cleared session.
+
+## Release validation
+
+Before TestFlight:
+- build app + Messages extension in Xcode
+- run unit/UI tests
+- archive with production signing
+- inspect generated Privacy Report
+- validate APNs environment
+- validate App Group sharing on physical devices
