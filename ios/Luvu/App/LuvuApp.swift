@@ -1,15 +1,17 @@
 import SwiftUI
-import LuvuCore
 
 @main
 struct LuvuApp: App {
-    @StateObject private var store = HouseholdStore.preview
+    @StateObject private var sessionStore = SessionStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(store)
-                .tint(LuvuTheme.ink)
+                .environmentObject(sessionStore)
+                .tint(LuvuTheme.cocoa)
+                .task {
+                    await sessionStore.bootstrap()
+                }
         }
     }
 }
