@@ -2,6 +2,7 @@ import SwiftUI
 import LuvuCore
 
 struct PlanDetailView: View {
+    @EnvironmentObject private var session: SessionStore
     let plan: Plan
 
     @State private var prepMinutes: Int
@@ -45,6 +46,9 @@ struct PlanDetailView: View {
         .background(LuvuTheme.ivory)
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadItems() }
+        .onChange(of: session.sharedLifeRevision) { _, _ in
+            Task { await loadItems() }
+        }
     }
 
     @ViewBuilder
