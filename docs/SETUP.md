@@ -45,6 +45,9 @@ Apply in order:
 10. `0010_ai_retention_defaults.sql`
 11. `0011_household_lifecycle.sql`
 12. `0012_m10_live_bubbles.sql`
+13. `0013_m11_semantic_memory.sql`
+14. `0014_m11_memory_feedback.sql`
+15. `0015_m11_candidate_hardening.sql`
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
@@ -65,6 +68,11 @@ Deploy with JWT verification enabled:
 extract-shared-items
 shared-life-suggestions
 delete-account
+memory-index
+memory-retrieve
+memory-distill
+resolve-memory-candidate
+memory-backfill
 ```
 
 Server-side secrets:
@@ -73,6 +81,8 @@ Server-side secrets:
 OPENAI_API_KEY=...
 OPENAI_EXTRACTION_MODEL=gpt-5.6-luna
 OPENAI_SUGGESTION_MODEL=gpt-5.6-luna
+OPENAI_MEMORY_MODEL=gpt-5.6-luna
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 SUPABASE_SERVICE_ROLE_KEY=...   # delete-account only
 ```
 
@@ -132,3 +142,22 @@ Before TestFlight:
 - inspect generated Privacy Report
 - validate APNs environment
 - validate App Group sharing on physical devices
+
+
+## M11 semantic memory bootstrap
+
+After migrations and M11 Edge Functions are deployed, call `memory-backfill` once for each existing household while authenticated as a household member.
+
+This embeds historical approved Memories, Plans, Moments, and decisions.
+
+Then verify:
+
+- a private Memory is not retrievable by the other partner
+- an unrelated household returns zero semantic matches
+- updating an explicit Memory changes its semantic document
+- deleting an explicit Memory removes its semantic document
+- accepted suggestions slightly increase retrieved memory usefulness
+- dismissed suggestions reduce retrieved memory usefulness
+- memory candidates appear under **luvu noticed**
+- rejecting a candidate does not create durable memory
+- accepting a candidate creates + embeds durable memory
