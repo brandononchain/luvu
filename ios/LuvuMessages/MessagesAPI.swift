@@ -40,6 +40,66 @@ actor MessagesAPI {
         return try JSONDecoder.luvu.decode(ExtractionTransportResponse.self, from: data).proposals
     }
 
+    func fetchItem(id: UUID) async throws -> TranscriptItem {
+        var components = URLComponents(
+            url: baseURL.appending(path: "/rest/v1/shared_items"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "id", value: "eq.\(id.uuidString)"),
+            URLQueryItem(
+                name: "select",
+                value: "id,title,kind,status,due_at,starts_at,location_name"
+            ),
+            URLQueryItem(name: "limit", value: "1")
+        ]
+
+        var request = URLRequest(url: components.url!)
+        addHeaders(to: &request)
+
+        let data = try await perform(request)
+        guard let item = try JSONDecoder.luvu
+            .decode([TranscriptItem].self, from: data)
+            .first
+        else {
+            throw APIError.emptyResponse
+        }
+
+        return item
+    }
+
+    func completeItem(id: UUID) async throws -> TranscriptItem {
+        var components = URLComponents(
+            url: baseURL.appending(path: "/rest/v1/shared_items"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "id", value: "eq.\(id.uuidString)")
+        ]
+
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "PATCH"
+        addHeaders(to: &request)
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            TranscriptCompletionPatch(
+                status: "completed",
+                completedAt: .now
+            )
+        )
+
+        let data = try await perform(request)
+        guard let item = try JSONDecoder.luvu
+            .decode([TranscriptItem].self, from: data)
+            .first
+        else {
+            throw APIError.emptyResponse
+        }
+
+        return item
+    }
+
     func create(proposal: SharedItemProposal) async throws -> CreatedItem {
         guard
             let kind = proposal.kind.value,
@@ -293,6 +353,48 @@ private struct CreateMemoryRequest: Encodable {
         case sourceLabel = "source_label"
         case confidence
         case createdBy = "created_by"
+    }
+}
+
+struct TranscriptItem: Decodable, Sendable {
+    let id: UUID
+    let title: String
+    let kind: String
+    let status: String
+    let dueAt: Date?
+    let startsAt: Date?
+    let locationName: String?
+
+    var isCompleted: Bool {
+        status == "completed"
+    }
+
+    var kindLabel: String {
+        switch kind {
+        case "do": return "Do"
+        case "be": return "Be"
+        case "plan": return "Plan"
+        case "remember": return "Remember"
+        case "ask": return "Ask"
+        default: return kind.capitalized
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, kind, status
+        case dueAt = "due_at"
+        case startsAt = "starts_at"
+        case locationName = "location_name"
+    }
+}
+
+private struct TranscriptCompletionPatch: Encodable {
+    let status: String
+    let completedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case completedAt = "completed_at"
     }
 }
 
