@@ -22,7 +22,10 @@ struct RootView: View {
         }
         .background(LuvuTheme.ivory.ignoresSafeArea())
         .foregroundStyle(LuvuTheme.cocoa)
-        .animation(.easeInOut(duration: 0.2), value: session.phase)\n        .onOpenURL { url in\n            session.handle(url: url)\n        }
+        .animation(.easeInOut(duration: 0.2), value: session.phase)
+        .onOpenURL { url in
+            session.handle(url: url)
+        }
         .alert(
             "Something went wrong",
             isPresented: Binding(
