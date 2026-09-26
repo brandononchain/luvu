@@ -116,6 +116,7 @@ actor SharedLifeRepository {
             .from("shared_memories")
             .select()
             .eq("household_id", value: householdID.uuidString)
+            .eq("state", value: "active")
             .order("updated_at", ascending: false)
             .execute()
             .value
