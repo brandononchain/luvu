@@ -88,6 +88,19 @@ Deno.serve(async (request) => {
       return Response.json({ error: "forbidden" }, { status: 403 });
     }
 
+    const { data: quotaAllowed, error: quotaError } = await supabase.rpc(
+      "consume_ai_request",
+      {
+        target_household: input.householdID,
+        feature_name: "suggest",
+        daily_limit: 100
+      }
+    );
+
+    if (quotaError || quotaAllowed !== true) {
+      return Response.json({ error: "daily_ai_limit_reached" }, { status: 429 });
+    }
+
     const [itemsResult, plansResult, memoryResult] = await Promise.all([
       supabase
         .from("shared_items")
