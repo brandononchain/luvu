@@ -69,17 +69,34 @@ actor SharedLifeRepository {
         targetArrivalAt: Date?,
         calendarEventID: String? = nil
     ) async throws {
+        let normalizedPreparation = max(0, preparationMinutes)
+        let normalizedTravel = max(0, travelMinutes)
+
         try await supabase
             .from("plans")
             .update(
                 PlanTimingPatch(
-                    preparationMinutes: max(0, preparationMinutes),
-                    travelMinutes: max(0, travelMinutes),
+                    preparationMinutes: normalizedPreparation,
+                    travelMinutes: normalizedTravel,
                     targetArrivalAt: targetArrivalAt,
                     calendarEventID: calendarEventID
                 )
             )
             .eq("id", value: planID.uuidString)
+            .execute()
+
+        // Keep the live iMessage bubble timing state in sync with
+        // the canonical Plan so the transcript can surface leave-by.
+        try await supabase
+            .from("shared_items")
+            .update(
+                LiveBubbleTimingPatch(
+                    preparationMinutes: normalizedPreparation,
+                    travelMinutes: normalizedTravel,
+                    targetArrivalAt: targetArrivalAt
+                )
+            )
+            .eq("plan_id", value: planID.uuidString)
             .execute()
     }
 
@@ -236,6 +253,18 @@ private struct PlanTimingPatch: Encodable {
         case travelMinutes = "travel_minutes"
         case targetArrivalAt = "target_arrival_at"
         case calendarEventID = "calendar_event_id"
+    }
+}
+
+private struct LiveBubbleTimingPatch: Encodable {
+    let preparationMinutes: Int
+    let travelMinutes: Int
+    let targetArrivalAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case preparationMinutes = "preparation_minutes"
+        case travelMinutes = "travel_minutes"
+        case targetArrivalAt = "target_arrival_at"
     }
 }
 
