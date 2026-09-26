@@ -14,27 +14,27 @@ enum DataExporter {
     static func makeExport(householdID: UUID) async throws -> URL {
         let supabase = SupabaseProvider.client
 
-        async let items: [SharedItemRecord] = supabase
+        let items: [SharedItemRecord] = try await supabase
             .from("shared_items").select()
             .eq("household_id", value: householdID.uuidString)
             .execute().value
 
-        async let plans: [PlanExportRecord] = supabase
-            .from("plans").select()
+        let plans: [PlanExportRecord] = try await supabase
+            .from("plans").select("id,title")
             .eq("household_id", value: householdID.uuidString)
             .execute().value
 
-        async let memories: [MemoryExportRecord] = supabase
-            .from("shared_memories").select()
+        let memories: [MemoryExportRecord] = try await supabase
+            .from("shared_memories").select("id,key,value")
             .eq("household_id", value: householdID.uuidString)
             .execute().value
 
-        async let moments: [MomentExportRecord] = supabase
-            .from("moments").select()
+        let moments: [MomentExportRecord] = try await supabase
+            .from("moments").select("id,title,body")
             .eq("household_id", value: householdID.uuidString)
             .execute().value
 
-        let export = try await LuvuExport(
+        let export = LuvuExport(
             exportedAt: .now,
             householdID: householdID,
             sharedItems: items,
