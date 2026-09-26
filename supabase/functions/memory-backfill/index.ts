@@ -62,6 +62,7 @@ Deno.serve(async (request) => {
           "id,household_id,kind,key,value,visibility,source_label,confidence,created_by"
         )
         .eq("household_id", input.householdID)
+        .eq("state", "active")
         .limit(300),
 
       supabase
