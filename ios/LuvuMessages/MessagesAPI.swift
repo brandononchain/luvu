@@ -197,6 +197,10 @@ actor MessagesAPI {
                     "Title: \(updated.item.title)."
                 ].joined(separator: " ")
             )
+
+            try? await self.observeOutcome(
+                item: updated.item
+            )
         }
 
         return updated
@@ -443,6 +447,32 @@ actor MessagesAPI {
                 confidence: confidence,
                 importance: importance,
                 metadata: metadata
+            )
+        )
+
+        _ = try await perform(request)
+    }
+
+    private func observeOutcome(
+        item: TranscriptItem
+    ) async throws {
+        var request = URLRequest(
+            url: baseURL.appending(path: "/functions/v1/observe-outcome")
+        )
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            OutcomeObservationTransportRequest(
+                householdID: snapshot.householdID,
+                sourceType: "shared_item",
+                sourceID: item.id,
+                label: item.title,
+                scheduledAt: item.startsAt ?? item.dueAt,
+                observedAt: .now,
+                preparationMinutes: item.preparationMinutes,
+                travelMinutes: item.travelMinutes,
+                timeZone: TimeZone.current.identifier
             )
         )
 
@@ -707,6 +737,18 @@ private struct CreatedPlan: Decodable {
 
 private struct CreatedMemory: Decodable {
     let id: UUID
+}
+
+private struct OutcomeObservationTransportRequest: Encodable {
+    let householdID: UUID
+    let sourceType: String
+    let sourceID: UUID
+    let label: String
+    let scheduledAt: Date?
+    let observedAt: Date
+    let preparationMinutes: Int?
+    let travelMinutes: Int?
+    let timeZone: String
 }
 
 private struct MemoryDistillTransportRequest: Encodable {
