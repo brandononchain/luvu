@@ -16,7 +16,7 @@ public struct Moment: Identifiable, Codable, Equatable, Sendable {
     public var assetPath: String?
     public var happenedAt: Date
     public var relatedPlanID: UUID?
-    public var createdBy: UUID
+    public var createdBy: UUID?
     public var createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -39,7 +39,7 @@ public struct Moment: Identifiable, Codable, Equatable, Sendable {
         assetPath: String? = nil,
         happenedAt: Date = .now,
         relatedPlanID: UUID? = nil,
-        createdBy: UUID,
+        createdBy: UUID?,
         createdAt: Date = .now
     ) {
         self.id = id
