@@ -102,10 +102,7 @@ struct TranscriptBubbleView: View {
                 }
 
                 Button(action: onOpen) {
-                    Label(
-                        item.kind == "plan" ? "Open plan" : "Open",
-                        systemImage: "arrow.up.right"
-                    )
+                    Label("Open", systemImage: "arrow.up.right")
                     .font(.system(size: 13, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 34)
