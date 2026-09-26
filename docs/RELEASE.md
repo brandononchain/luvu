@@ -20,7 +20,7 @@
 These cannot be completed by repository code alone:
 
 - create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0018`
+- apply migrations `0001` through `0020`
 - run Supabase security + performance advisors
 - deploy Edge Functions:
   - `extract-shared-items`
