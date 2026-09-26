@@ -6,7 +6,7 @@ struct HouseholdSettingsRecord: Codable, Sendable {
     var retainAISourceText: Bool
     var littleMomentPrompts: Bool
     var weeklyPreview: Bool
-    let updatedBy: UUID
+    let updatedBy: UUID?
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
