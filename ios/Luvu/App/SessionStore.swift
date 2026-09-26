@@ -24,6 +24,7 @@ final class SessionStore: ObservableObject {
 
     private let supabase = SupabaseProvider.client
     private let memoryEngine = MemoryEngineService()
+    private let temporalIntelligence = TemporalIntelligenceService()
     private var itemRealtimeTask: Task<Void, Never>?
     private var memberRealtimeTask: Task<Void, Never>?
     private var sharedLifeRealtimeTask: Task<Void, Never>?
@@ -299,6 +300,8 @@ final class SessionStore: ObservableObject {
                 .compactMap { $0 }
                 .joined(separator: " ")
             )
+
+            await temporalIntelligence.observe(item: item)
         } catch {
             if let payload = try? JSONEncoder().encode(item.id) {
                 try? await OfflineMutationQueue.shared.enqueue(
