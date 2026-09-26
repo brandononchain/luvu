@@ -9,7 +9,7 @@ packages:
     path: LuvuCore
   Supabase:
     url: https://github.com/supabase/supabase-swift.git
-    exactVersion: 2.55.2
+    from: 2.55.2
 
 targets:
   Luvu:
