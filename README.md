@@ -137,7 +137,7 @@ supabase/
 
 ### Deployment status
 
-The repository is **feature-code complete through the core M11 memory/RAG foundation**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
+The repository is **feature-code complete through the core M11 memory/RAG foundation with production DB hardening**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
 
 See `docs/RELEASE.md` for the remaining external gates.
 
