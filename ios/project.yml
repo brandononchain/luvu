@@ -7,6 +7,9 @@ options:
 packages:
   LuvuCore:
     path: LuvuCore
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    exactVersion: 2.55.2
 
 targets:
   Luvu:
@@ -17,17 +20,23 @@ targets:
     dependencies:
       - package: LuvuCore
         product: LuvuCore
+      - package: Supabase
+        product: Supabase
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPABASE_URL: "$(SUPABASE_URL)"
+        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
     info:
       path: Luvu/Info.plist
       properties:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        SUPABASE_URL: "$(SUPABASE_URL)"
+        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
 
   LuvuMessages:
     type: app-extension
@@ -40,7 +49,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app.messages
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: LuvuMessages/Info.plist
