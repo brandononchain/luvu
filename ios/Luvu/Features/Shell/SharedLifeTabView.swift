@@ -15,8 +15,8 @@ struct SharedLifeTabView: View {
             MemoriesView()
                 .tabItem { Label("Memories", systemImage: "sparkles") }
 
-            SuggestionsView()
-                .tabItem { Label("Next", systemImage: "wand.and.stars") }
+            MoreView()
+                .tabItem { Label("More", systemImage: "ellipsis.circle") }
         }
         .tint(LuvuTheme.dustyRose)
     }
