@@ -86,6 +86,36 @@ actor MemoryEngineService {
         )
     }
 
+    func indexMoment(_ moment: Moment) async throws {
+        let components = [
+            moment.title,
+            moment.body
+        ]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+
+        guard !components.isEmpty else { return }
+
+        let _: MemoryIndexResponse = try await supabase.functions.invoke(
+            "memory-index",
+            options: FunctionInvokeOptions(
+                body: MemoryIndexRequest(
+                    householdID: moment.householdID,
+                    sourceType: "moment",
+                    sourceID: moment.id,
+                    title: moment.title,
+                    content: components.joined(separator: ". "),
+                    visibility: .shared,
+                    confidence: 1,
+                    importance: moment.kind == .milestone ? 0.72 : 0.48,
+                    metadata: [
+                        "moment_kind": moment.kind.rawValue
+                    ]
+                )
+            )
+        )
+    }
+
     func distill(
         householdID: UUID,
         sourceType: String,
