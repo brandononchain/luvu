@@ -77,6 +77,22 @@ const schema = {
   }
 };
 
+function responseText(result: any): string | null {
+  if (typeof result?.output_text === "string" && result.output_text.length > 0) {
+    return result.output_text;
+  }
+
+  for (const item of result?.output ?? []) {
+    for (const content of item?.content ?? []) {
+      if (content?.type === "output_text" && typeof content?.text === "string") {
+        return content.text;
+      }
+    }
+  }
+
+  return null;
+}
+
 Deno.serve(async (request) => {
   try {
     if (request.method !== "POST") {
@@ -93,6 +109,30 @@ Deno.serve(async (request) => {
       return Response.json({ error: "invalid_request" }, { status: 400 });
     }
 
+    const supabaseURL = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!supabaseURL || !anonKey) {
+      return Response.json({ error: "supabase_not_configured" }, { status: 503 });
+    }
+
+    // Verify this authenticated user is actually a member of the supplied household.
+    const membership = await fetch(
+      `${supabaseURL}/rest/v1/rpc/is_household_member`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          apikey: anonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ target_household: input.householdID })
+      }
+    );
+
+    if (!membership.ok || (await membership.json()) !== true) {
+      return Response.json({ error: "forbidden" }, { status: 403 });
+    }
+
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) {
       return Response.json({ error: "ai_not_configured" }, { status: 503 });
@@ -103,7 +143,7 @@ Deno.serve(async (request) => {
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
@@ -131,20 +171,17 @@ Deno.serve(async (request) => {
     });
 
     if (!upstream.ok) {
-      const detail = await upstream.text();
-      console.error("OpenAI error", upstream.status, detail);
+      console.error("OpenAI error", upstream.status, await upstream.text());
       return Response.json({ error: "ai_provider_error" }, { status: 502 });
     }
 
     const result = await upstream.json();
-    const outputText = result.output_text;
+    const outputText = responseText(result);
     if (!outputText) {
       return Response.json({ error: "empty_ai_response" }, { status: 502 });
     }
 
     const parsed = JSON.parse(outputText);
-
-    // Server owns IDs so clients can reconcile proposals deterministically.
     for (const proposal of parsed.proposals ?? []) {
       if (!proposal.id) proposal.id = crypto.randomUUID();
       proposal.sourceText = input.sourceText;
