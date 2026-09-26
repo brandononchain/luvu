@@ -5,6 +5,7 @@ struct HomeView: View {
     @EnvironmentObject private var session: SessionStore
     @State private var captureText = ""
     @State private var selectedTab: Tab = .today
+    @State private var showingAgent = false
 
     enum Tab: String, CaseIterable {
         case today = "Today"
@@ -16,6 +17,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
+                    agentLauncher
                     capture
                     tabs
 
@@ -32,6 +34,10 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 try? await session.refreshHousehold()
+            }
+            .sheet(isPresented: $showingAgent) {
+                AgentView()
+                    .environmentObject(session)
             }
             .sheet(
                 isPresented: Binding(
@@ -134,6 +140,40 @@ struct HomeView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(LuvuTheme.textSecondary)
         }
+    }
+
+    private var agentLauncher: some View {
+        Button {
+            showingAgent = true
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Ask luvu")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(LuvuTheme.cocoa)
+
+                    Text("Talk through plans, open loops, or what luvu remembers.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer()
+
+                Image(systemName: "sparkles")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.dustyRose)
+            }
+            .padding(16)
+            .background(LuvuTheme.oat.opacity(0.38))
+            .clipShape(
+                RoundedRectangle(
+                    cornerRadius: 20,
+                    style: .continuous
+                )
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var tabs: some View {
