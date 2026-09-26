@@ -146,7 +146,8 @@ private struct DeepLinkedPlanView: View {
 
     private func load() async {
         guard let householdID = session.householdID else { return }
-        plan = try? await repository.plans(householdID: householdID)
-            .first { $0.id == planID }
+        if let plans = try? await repository.plans(householdID: householdID) {
+            plan = plans.first { $0.id == planID }
+        }
     }
 }
