@@ -88,6 +88,8 @@ function responseText(result: any): string | null {
 }
 
 Deno.serve(async (request) => {
+  const startedAt = Date.now();
+
   try {
     if (request.method !== "POST") {
       return Response.json(
@@ -382,6 +384,38 @@ Deno.serve(async (request) => {
     const parsed = JSON.parse(text);
     const memoryDocumentIDs =
       memory.matches.map((match) => match.id);
+
+    const usage = result?.usage ?? {};
+
+    const { error: telemetryError } = await supabase
+      .from("ai_agent_runs")
+      .insert({
+        household_id: input.householdID,
+        user_id: userID,
+        thread_id: threadID,
+        model,
+        feature: "agent",
+        memory_count: memory.matches.length,
+        routine_count: (routinesResult.data ?? []).length,
+        proposed_action_count: (parsed.proposedActions ?? []).length,
+        input_tokens:
+          usage.input_tokens
+          ?? usage.prompt_tokens
+          ?? null,
+        output_tokens:
+          usage.output_tokens
+          ?? usage.completion_tokens
+          ?? null,
+        total_tokens:
+          usage.total_tokens
+          ?? null,
+        latency_ms: Date.now() - startedAt,
+        status: "ok"
+      });
+
+    if (telemetryError) {
+      console.error("Agent telemetry failed", telemetryError);
+    }
 
     const { error: messageWriteError } = await supabase
       .from("agent_messages")
