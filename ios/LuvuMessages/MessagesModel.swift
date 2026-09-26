@@ -12,18 +12,21 @@ final class MessagesModel: ObservableObject {
     }
 
     @Published var state: State = .ready
-    @Published var text = ""
+    @Published var text: String
 
     private var api: MessagesAPI?
 
-    init() {
+    init(initialText: String = "") {
+        text = initialText
+
         do {
             guard let snapshot = try SharedSessionBridge.read() else {
                 state = .signedOut
                 return
             }
 
-            if let expiry = snapshot.expiresAt, expiry <= .now {
+            if let expiry = snapshot.expiresAt,
+               expiry <= .now {
                 state = .signedOut
                 return
             }
@@ -36,10 +39,13 @@ final class MessagesModel: ObservableObject {
     }
 
     func capture() async {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = text.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
         guard !clean.isEmpty, let api else { return }
 
         state = .loading
+
         do {
             let proposals = try await api.extract(text: clean)
             state = .review(proposals)
@@ -48,7 +54,9 @@ final class MessagesModel: ObservableObject {
         }
     }
 
-    func confirm(_ proposal: SharedItemProposal) async -> CreatedItem? {
+    func confirm(
+        _ proposal: SharedItemProposal
+    ) async -> CreatedItem? {
         guard let api else { return nil }
         state = .loading
 
