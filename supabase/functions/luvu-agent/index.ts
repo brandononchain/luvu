@@ -8,6 +8,7 @@ type Input = {
   householdID: string;
   message: string;
   timeZone: string;
+  threadID?: string | null;
 };
 
 const schema = {
@@ -27,33 +28,16 @@ const schema = {
         properties: {
           kind: {
             type: "string",
-            enum: [
-              "do",
-              "be",
-              "plan",
-              "remember",
-              "ask"
-            ]
+            enum: ["do","be","plan","remember","ask"]
           },
           title: { type: "string" },
           assignee: {
             type: "string",
-            enum: [
-              "me",
-              "partner",
-              "together",
-              "unassigned"
-            ]
+            enum: ["me","partner","together","unassigned"]
           },
-          dueAt: {
-            type: ["string", "null"]
-          },
-          startsAt: {
-            type: ["string", "null"]
-          },
-          locationName: {
-            type: ["string", "null"]
-          },
+          dueAt: { type: ["string", "null"] },
+          startsAt: { type: ["string", "null"] },
+          locationName: { type: ["string", "null"] },
           confidence: {
             type: "number",
             minimum: 0,
@@ -81,9 +65,7 @@ const schema = {
   ]
 };
 
-function responseText(
-  result: any
-): string | null {
+function responseText(result: any): string | null {
   if (
     typeof result?.output_text === "string"
     && result.output_text
@@ -129,6 +111,7 @@ Deno.serve(async (request) => {
     if (
       !input.householdID
       || !input.message?.trim()
+      || !input.timeZone
     ) {
       return Response.json(
         { error: "invalid_request" },
@@ -136,17 +119,24 @@ Deno.serve(async (request) => {
       );
     }
 
-    const supabase =
-      userSupabase(authorization);
+    const supabase = userSupabase(authorization);
 
-    const { data: allowed } =
-      await supabase.rpc(
-        "is_household_member",
-        {
-          target_household:
-            input.householdID
-        }
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
+
+    if (userError || !userData.user) {
+      return Response.json(
+        { error: "unauthorized" },
+        { status: 401 }
       );
+    }
+
+    const userID = userData.user.id;
+
+    const { data: allowed } = await supabase.rpc(
+      "is_household_member",
+      { target_household: input.householdID }
+    );
 
     if (allowed !== true) {
       return Response.json(
@@ -155,15 +145,14 @@ Deno.serve(async (request) => {
       );
     }
 
-    const { data: quotaAllowed } =
-      await supabase.rpc(
-        "consume_ai_request",
-        {
-          target_household: input.householdID,
-          feature_name: "agent",
-          daily_limit: 150
-        }
-      );
+    const { data: quotaAllowed } = await supabase.rpc(
+      "consume_ai_request",
+      {
+        target_household: input.householdID,
+        feature_name: "agent",
+        daily_limit: 150
+      }
+    );
 
     if (quotaAllowed !== true) {
       return Response.json(
@@ -172,29 +161,60 @@ Deno.serve(async (request) => {
       );
     }
 
+    let threadID = input.threadID ?? null;
+
+    if (threadID) {
+      const { data: thread, error: threadError } = await supabase
+        .from("agent_threads")
+        .select("id")
+        .eq("id", threadID)
+        .eq("household_id", input.householdID)
+        .maybeSingle();
+
+      if (threadError || !thread) {
+        return Response.json(
+          { error: "thread_not_found" },
+          { status: 404 }
+        );
+      }
+    } else {
+      const { data: thread, error: threadError } = await supabase
+        .from("agent_threads")
+        .insert({
+          household_id: input.householdID,
+          created_by: userID,
+          title: input.message.trim().slice(0, 80),
+          visibility: "private"
+        })
+        .select("id")
+        .single();
+
+      if (threadError || !thread) {
+        console.error(threadError);
+        return Response.json(
+          { error: "thread_create_failed" },
+          { status: 500 }
+        );
+      }
+
+      threadID = thread.id;
+    }
+
     const [
       itemsResult,
       plansResult,
       settingsResult,
-      routinesResult
+      routinesResult,
+      historyResult
     ] = await Promise.all([
       supabase
         .from("shared_items")
         .select(
           "id,kind,title,status,assignee_type,assignee_user_id,due_at,starts_at,location_name,response_text,updated_at"
         )
-        .eq(
-          "household_id",
-          input.householdID
-        )
-        .in("status", [
-          "active",
-          "snoozed"
-        ])
-        .order(
-          "updated_at",
-          { ascending: false }
-        )
+        .eq("household_id", input.householdID)
+        .in("status", ["active","snoozed"])
+        .order("updated_at", { ascending: false })
         .limit(40),
 
       supabase
@@ -202,26 +222,15 @@ Deno.serve(async (request) => {
         .select(
           "id,title,notes,starts_at,ends_at,location_name,status,preparation_minutes,travel_minutes,target_arrival_at"
         )
-        .eq(
-          "household_id",
-          input.householdID
-        )
+        .eq("household_id", input.householdID)
         .eq("status", "active")
-        .order(
-          "updated_at",
-          { ascending: false }
-        )
+        .order("updated_at", { ascending: false })
         .limit(20),
 
       supabase
         .from("household_settings")
-        .select(
-          "little_moment_prompts,weekly_preview"
-        )
-        .eq(
-          "household_id",
-          input.householdID
-        )
+        .select("little_moment_prompts,weekly_preview")
+        .eq("household_id", input.householdID)
         .maybeSingle(),
 
       supabase
@@ -230,10 +239,17 @@ Deno.serve(async (request) => {
           "id,label,local_weekday,typical_local_minute,occurrence_count,average_completion_offset_minutes,average_preparation_minutes,average_travel_minutes,confidence,status,last_observed_at"
         )
         .eq("household_id", input.householdID)
-        .in("status", ["candidate", "approved"])
+        .in("status", ["candidate","approved"])
         .gte("confidence", 0.55)
         .order("confidence", { ascending: false })
-        .limit(20)
+        .limit(20),
+
+      supabase
+        .from("agent_messages")
+        .select("role,content,created_at")
+        .eq("thread_id", threadID)
+        .order("created_at", { ascending: false })
+        .limit(12)
     ]);
 
     if (
@@ -241,6 +257,7 @@ Deno.serve(async (request) => {
       || plansResult.error
       || settingsResult.error
       || routinesResult.error
+      || historyResult.error
     ) {
       return Response.json(
         { error: "context_query_failed" },
@@ -248,20 +265,24 @@ Deno.serve(async (request) => {
       );
     }
 
-    const memory =
-      await retrieveMemoryContext(
-        supabase,
-        input.householdID,
-        input.message,
-        "agent",
-        {
-          threshold: 0.60,
-          count: 12
-        }
-      );
+    const history =
+      [...(historyResult.data ?? [])].reverse();
 
-    const apiKey =
-      Deno.env.get("OPENAI_API_KEY");
+    const memory = await retrieveMemoryContext(
+      supabase,
+      input.householdID,
+      [
+        input.message,
+        ...history.slice(-4).map((m: any) => m.content)
+      ].join("\n"),
+      "agent",
+      {
+        threshold: 0.60,
+        count: 12
+      }
+    );
+
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
 
     if (!apiKey) {
       return Response.json(
@@ -274,18 +295,15 @@ Deno.serve(async (request) => {
       Deno.env.get("OPENAI_AGENT_MODEL")
       ?? "gpt-5.6-luna";
 
-    const now =
-      new Date().toISOString();
+    const now = new Date().toISOString();
 
     const upstream = await fetch(
       "https://api.openai.com/v1/responses",
       {
         method: "POST",
         headers: {
-          Authorization:
-            `Bearer ${apiKey}`,
-          "Content-Type":
-            "application/json"
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           model,
@@ -293,7 +311,8 @@ Deno.serve(async (request) => {
             "You are luvu, a calm shared-life coordination agent for two people.",
             "Your job is to reduce coordination overhead without taking away human agency.",
             "Use current canonical household state first. Use retrieved approved memory and learned routine profiles only as supporting context.",
-            "Current user input overrides old memory.",
+            "Use conversation history only to understand follow-ups in this same private thread.",
+            "Current user input overrides old memory and old thread context.",
             "Never infer relationship quality, emotions, blame, motives, health conditions, or intimate traits.",
             "Routine profiles describe observed behavior, not obligations. Never turn a routine into a commitment unless the user asks for it now.",
             "Never create or execute a commitment. Return proposedActions only; people must confirm them.",
@@ -305,43 +324,30 @@ Deno.serve(async (request) => {
           ].join("\n"),
           input: JSON.stringify({
             now,
-            timeZone:
-              input.timeZone,
-            currentMessage:
-              input.message,
-            activeSharedItems:
-              itemsResult.data ?? [],
-            activePlans:
-              plansResult.data ?? [],
-            relevantMemory:
-              memory.matches.map(
-                (match) => ({
-                  id: match.id,
-                  sourceType:
-                    match.source_type,
-                  title:
-                    match.title,
-                  content:
-                    match.content,
-                  confidence:
-                    match.confidence,
-                  similarity:
-                    match.similarity
-                })
-              ),
+            timeZone: input.timeZone,
+            conversationHistory: history,
+            currentMessage: input.message,
+            activeSharedItems: itemsResult.data ?? [],
+            activePlans: plansResult.data ?? [],
+            relevantMemory: memory.matches.map((match) => ({
+              id: match.id,
+              sourceType: match.source_type,
+              title: match.title,
+              content: match.content,
+              confidence: match.confidence,
+              similarity: match.similarity
+            })),
             householdSettings:
               settingsResult.data ?? {
                 little_moment_prompts: true,
                 weekly_preview: true
               },
-            learnedRoutines:
-              routinesResult.data ?? []
+            learnedRoutines: routinesResult.data ?? []
           }),
           text: {
             format: {
               type: "json_schema",
-              name:
-                "luvu_agent_turn",
+              name: "luvu_agent_turn",
               strict: true,
               schema
             }
@@ -363,11 +369,8 @@ Deno.serve(async (request) => {
       );
     }
 
-    const result =
-      await upstream.json();
-
-    const text =
-      responseText(result);
+    const result = await upstream.json();
+    const text = responseText(result);
 
     if (!text) {
       return Response.json(
@@ -376,15 +379,52 @@ Deno.serve(async (request) => {
       );
     }
 
-    const parsed =
-      JSON.parse(text);
+    const parsed = JSON.parse(text);
+    const memoryDocumentIDs =
+      memory.matches.map((match) => match.id);
+
+    const { error: messageWriteError } = await supabase
+      .from("agent_messages")
+      .insert([
+        {
+          thread_id: threadID,
+          household_id: input.householdID,
+          user_id: userID,
+          role: "user",
+          content: input.message.trim()
+        },
+        {
+          thread_id: threadID,
+          household_id: input.householdID,
+          user_id: null,
+          role: "assistant",
+          content: [
+            parsed.reply,
+            parsed.clarificationQuestion
+          ]
+          .filter(Boolean)
+          .join("\n\n"),
+          proposed_actions: parsed.proposedActions ?? [],
+          memory_document_ids: memoryDocumentIDs
+        }
+      ]);
+
+    if (messageWriteError) {
+      console.error(
+        "Agent thread persistence failed",
+        messageWriteError
+      );
+    }
+
+    await supabase
+      .from("agent_threads")
+      .update({ updated_at: now })
+      .eq("id", threadID);
 
     return Response.json({
       ...parsed,
-      memoryDocumentIDs:
-        memory.matches.map(
-          (match) => match.id
-        )
+      threadID,
+      memoryDocumentIDs
     });
   } catch (error) {
     console.error(error);
