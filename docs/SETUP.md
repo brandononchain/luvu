@@ -50,7 +50,9 @@ Apply in order:
 15. `0015_m11_candidate_hardening.sql`
 16. `0016_m11_agent_quotas.sql
 17. `0017_production_rls_hardening.sql`
-18. `0018_api_surface_hardening.sql``
+18. `0018_api_surface_hardening.sql
+19. `0019_backend_http_runtime.sql`
+20. `0020_fix_invite_crypto_lookup.sql```
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
