@@ -48,6 +48,9 @@ struct MomentsView: View {
                 Task { await addPhoto(item) }
             }
             .task { await load() }
+            .onChange(of: session.sharedLifeRevision) { _, _ in
+                Task { await load() }
+            }
         }
     }
 
