@@ -1,0 +1,57 @@
+name: Luvu
+options:
+  bundleIdPrefix: my.luvu
+  deploymentTarget:
+    iOS: "17.0"
+
+packages:
+  LuvuCore:
+    path: LuvuCore
+
+targets:
+  Luvu:
+    type: application
+    platform: iOS
+    sources:
+      - Luvu
+    dependencies:
+      - package: LuvuCore
+        product: LuvuCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app
+        SWIFT_VERSION: 6.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Luvu/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+
+  LuvuMessages:
+    type: app-extension
+    platform: iOS
+    sources:
+      - LuvuMessages
+    dependencies:
+      - package: LuvuCore
+        product: LuvuCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app.messages
+        SWIFT_VERSION: 6.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: LuvuMessages/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.message-payload-provider
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
+
+schemes:
+  Luvu:
+    build:
+      targets:
+        Luvu: all
+        LuvuMessages: all
