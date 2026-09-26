@@ -13,6 +13,7 @@ struct PlanDetailView: View {
     @State private var savedMoment = false
 
     private let repository = SharedLifeRepository()
+    private let memoryEngine = MemoryEngineService()
 
     init(plan: Plan) {
         self.plan = plan
@@ -244,6 +245,20 @@ struct PlanDetailView: View {
 
         do {
             try await repository.createMoment(moment)
+
+            _ = try? await memoryEngine.distill(
+                householdID: plan.householdID,
+                sourceType: "plan",
+                sourceID: plan.id,
+                sourceText: [
+                    "Plan: \(plan.title).",
+                    plan.notes,
+                    plan.locationName.map { "Location: \($0)." }
+                ]
+                .compactMap { $0 }
+                .joined(separator: " ")
+            )
+
             savedMoment = true
         } catch {}
     }
