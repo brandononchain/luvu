@@ -275,6 +275,26 @@ actor MessagesAPI {
             throw APIError.emptyResponse
         }
 
+        try? await indexSemanticMemory(
+            sourceType: "plan",
+            sourceID: plan.id,
+            title: title,
+            content: [
+                title,
+                proposal.sourceText,
+                proposal.locationName.value
+            ]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: ". "),
+            visibility: "shared",
+            confidence: 1,
+            importance: 0.62,
+            metadata: [
+                "status": "active"
+            ]
+        )
+
         return plan.id
     }
 
@@ -300,6 +320,10 @@ actor MessagesAPI {
         )
         request.httpMethod = "POST"
         addHeaders(to: &request)
+        request.setValue(
+            "return=representation",
+            forHTTPHeaderField: "Prefer"
+        )
 
         request.httpBody = try JSONEncoder.luvu.encode(
             CreateMemoryRequest(
@@ -311,6 +335,59 @@ actor MessagesAPI {
                 sourceLabel: "Captured and confirmed in luvu",
                 confidence: proposal.title.confidence,
                 createdBy: snapshot.userID
+            )
+        )
+
+        let data = try await perform(request)
+        guard let memory = try JSONDecoder.luvu
+            .decode([CreatedMemory].self, from: data)
+            .first
+        else {
+            throw APIError.emptyResponse
+        }
+
+        try? await indexSemanticMemory(
+            sourceType: "explicit_memory",
+            sourceID: memory.id,
+            title: title,
+            content: "\(title): \(proposal.sourceText)",
+            visibility: "shared",
+            confidence: proposal.title.confidence,
+            importance: 0.75,
+            metadata: [
+                "memory_kind": "fact",
+                "provenance": "Captured and confirmed in luvu"
+            ]
+        )
+    }
+
+    private func indexSemanticMemory(
+        sourceType: String,
+        sourceID: UUID,
+        title: String?,
+        content: String,
+        visibility: String,
+        confidence: Double,
+        importance: Double,
+        metadata: [String: String]
+    ) async throws {
+        var request = URLRequest(
+            url: baseURL.appending(path: "/functions/v1/memory-index")
+        )
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            MemoryIndexTransportRequest(
+                householdID: snapshot.householdID,
+                sourceType: sourceType,
+                sourceID: sourceID,
+                title: title,
+                content: content,
+                visibility: visibility,
+                confidence: confidence,
+                importance: importance,
+                metadata: metadata
             )
         )
 
@@ -541,6 +618,22 @@ struct CreatedItem: Decodable, Sendable {
 
 private struct CreatedPlan: Decodable {
     let id: UUID
+}
+
+private struct CreatedMemory: Decodable {
+    let id: UUID
+}
+
+private struct MemoryIndexTransportRequest: Encodable {
+    let householdID: UUID
+    let sourceType: String
+    let sourceID: UUID
+    let title: String?
+    let content: String
+    let visibility: String
+    let confidence: Double
+    let importance: Double
+    let metadata: [String: String]
 }
 
 struct TranscriptSnapshot: Sendable {
