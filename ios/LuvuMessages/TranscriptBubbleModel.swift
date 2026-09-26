@@ -5,7 +5,7 @@ import LuvuCore
 final class TranscriptBubbleModel: ObservableObject {
     enum State {
         case loading
-        case loaded(TranscriptItem)
+        case loaded(TranscriptSnapshot)
         case error(String)
     }
 
@@ -20,39 +20,113 @@ final class TranscriptBubbleModel: ObservableObject {
 
         do {
             guard let snapshot = try SharedSessionBridge.read() else {
-                self.api = nil
-                self.state = .error("Open luvu to reconnect.")
+                api = nil
+                state = .error("Open luvu to reconnect.")
                 return
             }
 
-            self.api = try MessagesAPI(snapshot: snapshot)
+            api = try MessagesAPI(snapshot: snapshot)
         } catch {
-            self.api = nil
-            self.state = .error("Open luvu to reconnect.")
+            api = nil
+            state = .error("Open luvu to reconnect.")
         }
     }
 
-    func load() async {
+    func runLiveRefresh() async {
+        await load(showLoading: true)
+
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(10))
+            } catch {
+                break
+            }
+
+            guard !Task.isCancelled else { break }
+            await load(showLoading: false)
+        }
+    }
+
+    func load(showLoading: Bool = false) async {
         guard let api else { return }
+
+        if showLoading {
+            state = .loading
+        }
 
         do {
-            state = .loaded(try await api.fetchItem(id: itemID))
+            state = .loaded(
+                try await api.fetchSnapshot(id: itemID)
+            )
         } catch {
-            state = .error("Couldn’t refresh this yet.")
+            if showLoading {
+                state = .error("Couldn’t refresh this yet.")
+            }
         }
     }
 
-    func complete() async {
-        guard let api else { return }
+    @discardableResult
+    func complete() async -> Bool {
+        guard let api else { return false }
 
         isWorking = true
         defer { isWorking = false }
 
         do {
-            let updated = try await api.completeItem(id: itemID)
-            state = .loaded(updated)
+            state = .loaded(
+                try await api.completeItem(id: itemID)
+            )
+            return true
         } catch {
             state = .error("Couldn’t update this yet.")
+            return false
+        }
+    }
+
+    @discardableResult
+    func respond(_ answer: AskAnswer) async -> Bool {
+        guard let api else { return false }
+
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            state = .loaded(
+                try await api.respondToAsk(
+                    id: itemID,
+                    answer: answer
+                )
+            )
+            return true
+        } catch {
+            state = .error("Couldn’t save that answer yet.")
+            return false
+        }
+    }
+
+    @discardableResult
+    func updateTitle(_ title: String) async -> Bool {
+        guard let api else { return false }
+
+        let clean = title.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        guard !clean.isEmpty else { return false }
+
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            state = .loaded(
+                try await api.updateTitle(
+                    id: itemID,
+                    title: clean
+                )
+            )
+            return true
+        } catch {
+            state = .error("Couldn’t save that change yet.")
+            return false
         }
     }
 }
