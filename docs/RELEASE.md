@@ -18,7 +18,7 @@
 These cannot be completed by repository code alone:
 
 - create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0010`
+- apply migrations `0001` through `0011`
 - run Supabase security + performance advisors
 - deploy `extract-shared-items`, `delete-account`, and `shared-life-suggestions`
 - set OpenAI and server-side Supabase secrets
