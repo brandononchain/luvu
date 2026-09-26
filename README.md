@@ -132,10 +132,11 @@ supabase/
 - ✅ **M7** — Offline completion replay, idempotency, privacy, export + deletion
 - ✅ **M8** — Apple sign-in, APNs registration, privacy/App Store configuration
 - ✅ **M9** — Explainable shared-life suggestions + preference feedback
+- ✅ **M10** — Native live iMessage bubbles, Ask actions, Plan progress, timing + lightweight edits
 
 ### Deployment status
 
-The repository is **code-complete through M9**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
+The repository is **feature-code complete through M10**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
 
 See `docs/RELEASE.md` for the remaining external gates.
 
