@@ -1,0 +1,351 @@
+import Foundation
+import Supabase
+import LuvuCore
+
+@MainActor
+final class SessionStore: ObservableObject {
+    enum Phase: Equatable {
+        case loading
+        case signedOut
+        case needsPairing
+        case ready
+    }
+
+    @Published var phase: Phase = .loading
+    @Published var householdID: UUID?
+    @Published var partnerName = "your person"
+    @Published var items: [SharedItem] = []
+    @Published var proposals: [SharedItemProposal] = []
+    @Published var isWorking = false
+    @Published var errorMessage: String?
+
+    private let supabase = SupabaseProvider.client
+    private var realtimeTask: Task<Void, Never>?
+    private var authTask: Task<Void, Never>?
+
+    func bootstrap() async {
+        guard authTask == nil else { return }
+
+        authTask = Task { [weak self] in
+            guard let self else { return }
+            for await (_, session) in await supabase.auth.authStateChanges {
+                await self.handleAuthSession(session)
+            }
+        }
+
+        if let current = supabase.auth.currentSession {
+            await handleAuthSession(current)
+        } else {
+            phase = .signedOut
+        }
+    }
+
+    func signIn(email: String, password: String) async {
+        await perform {
+            try await supabase.auth.signIn(email: email, password: password)
+        }
+    }
+
+    func signUp(email: String, password: String) async {
+        await perform {
+            try await supabase.auth.signUp(email: email, password: password)
+        }
+    }
+
+    func signOut() async {
+        await perform {
+            try await supabase.auth.signOut()
+            reset()
+        }
+    }
+
+    func createHousehold(displayName: String) async -> HouseholdInviteRow? {
+        await withResult {
+            let rows: [HouseholdInviteRow] = try await supabase
+                .rpc("create_household_with_invite", params: ["display_name": displayName])
+                .execute()
+                .value
+
+            guard let invite = rows.first else {
+                throw LuvuError.missingInvite
+            }
+
+            householdID = invite.householdID
+            phase = .needsPairing
+            return invite
+        }
+    }
+
+    func acceptInvite(code: String, displayName: String) async {
+        await perform {
+            let id: UUID = try await supabase
+                .rpc(
+                    "accept_household_invite",
+                    params: [
+                        "invite_code": code.uppercased(),
+                        "display_name": displayName
+                    ]
+                )
+                .execute()
+                .value
+
+            householdID = id
+            try await refreshHousehold()
+        }
+    }
+
+    func extract(_ text: String) async {
+        guard let householdID else { return }
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+
+        await perform {
+            let response: ExtractionResponse = try await supabase.functions.invoke(
+                "extract-shared-items",
+                options: FunctionInvokeOptions(
+                    body: ExtractionRequest(
+                        householdID: householdID,
+                        sourceText: clean,
+                        timeZone: TimeZone.current.identifier
+                    )
+                )
+            )
+            proposals = response.proposals
+        }
+    }
+
+    func confirm(_ proposal: SharedItemProposal) async {
+        guard
+            let householdID,
+            let userID = supabase.auth.currentUser?.id,
+            let kind = proposal.kind.value,
+            let title = proposal.title.value
+        else { return }
+
+        let item = SharedItem(
+            householdID: householdID,
+            kind: kind,
+            title: title,
+            assignee: proposal.assignee.value ?? .unassigned,
+            dueAt: proposal.dueAt.value,
+            startsAt: proposal.startsAt.value,
+            locationName: proposal.locationName.value,
+            createdBy: userID
+        )
+
+        await perform {
+            let partnerID = try await fetchPartner()?.userID
+            let record = SharedItemWriteRecord(
+                item: item,
+                currentUserID: userID,
+                partnerUserID: partnerID
+            )
+
+            let created: SharedItemRecord = try await supabase
+                .from("shared_items")
+                .insert(record)
+                .select()
+                .single()
+                .execute()
+                .value
+
+            items.insert(created.domain(currentUserID: userID), at: 0)
+            proposals.removeAll { $0.id == proposal.id }
+        }
+    }
+
+    func complete(_ item: SharedItem) async {
+        guard let userID = supabase.auth.currentUser?.id else { return }
+
+        await perform {
+            var changed = item
+            changed.status = .completed
+            changed.updatedAt = .now
+
+            let partnerID = try await fetchPartner()?.userID
+            let record = SharedItemWriteRecord(
+                item: changed,
+                currentUserID: userID,
+                partnerUserID: partnerID
+            )
+
+            let updated: SharedItemRecord = try await supabase
+                .from("shared_items")
+                .update(record)
+                .eq("id", value: item.id.uuidString)
+                .select()
+                .single()
+                .execute()
+                .value
+
+            replace(updated.domain(currentUserID: userID))
+        }
+    }
+
+    func refreshHousehold() async throws {
+        guard let userID = supabase.auth.currentUser?.id else {
+            reset()
+            return
+        }
+
+        let current: UUID? = try await supabase
+            .rpc("current_household_id")
+            .execute()
+            .value
+
+        guard let current else {
+            householdID = nil
+            items = []
+            partnerName = "your person"
+            phase = .needsPairing
+            stopRealtime()
+            return
+        }
+
+        householdID = current
+
+        let rows: [SharedItemRecord] = try await supabase
+            .from("shared_items")
+            .select()
+            .eq("household_id", value: current.uuidString)
+            .order("updated_at", ascending: false)
+            .execute()
+            .value
+
+        items = rows.map { $0.domain(currentUserID: userID) }
+
+        if let partner = try await fetchPartner() {
+            partnerName = partner.displayName
+            phase = .ready
+        } else {
+            partnerName = "your person"
+            phase = .needsPairing
+        }
+
+        startRealtime(householdID: current)
+    }
+
+    private func fetchPartner() async throws -> HouseholdMemberRow? {
+        guard
+            let householdID,
+            let userID = supabase.auth.currentUser?.id
+        else { return nil }
+
+        let members: [HouseholdMemberRow] = try await supabase
+            .from("household_members")
+            .select("household_id,user_id,display_name,joined_at")
+            .eq("household_id", value: householdID.uuidString)
+            .execute()
+            .value
+
+        return members.first { $0.userID != userID }
+    }
+
+    private func handleAuthSession(_ session: Session?) async {
+        guard session != nil else {
+            reset()
+            phase = .signedOut
+            return
+        }
+
+        do {
+            try await refreshHousehold()
+        } catch {
+            errorMessage = error.localizedDescription
+            phase = .needsPairing
+        }
+    }
+
+    private func startRealtime(householdID: UUID) {
+        stopRealtime()
+
+        realtimeTask = Task { [weak self] in
+            guard let self else { return }
+
+            let channel = supabase.channel("household-\(householdID.uuidString)")
+            let changes = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "shared_items",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+
+            await channel.subscribe()
+
+            for await _ in changes {
+                guard !Task.isCancelled else { break }
+                try? await self.refreshHousehold()
+            }
+
+            await supabase.removeChannel(channel)
+        }
+    }
+
+    private func stopRealtime() {
+        realtimeTask?.cancel()
+        realtimeTask = nil
+    }
+
+    private func replace(_ item: SharedItem) {
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            items[index] = item
+        } else {
+            items.insert(item, at: 0)
+        }
+    }
+
+    private func reset() {
+        stopRealtime()
+        householdID = nil
+        items = []
+        proposals = []
+        partnerName = "your person"
+    }
+
+    private func perform(_ operation: () async throws -> Void) async {
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            try await operation()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func withResult<T>(_ operation: () async throws -> T) async -> T? {
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            return try await operation()
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+}
+
+struct HouseholdInviteRow: Codable, Sendable {
+    let householdID: UUID
+    let inviteCode: String
+    let expiresAt: Date
+}
+
+struct HouseholdMemberRow: Codable, Sendable {
+    let householdID: UUID
+    let userID: UUID
+    let displayName: String
+    let joinedAt: Date
+}
+
+enum LuvuError: LocalizedError {
+    case missingInvite
+
+    var errorDescription: String? {
+        switch self {
+        case .missingInvite:
+            return "luvu could not create an invite."
+        }
+    }
+}
