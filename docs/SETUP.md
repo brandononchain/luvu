@@ -43,6 +43,7 @@ Apply in order:
 8. `0008_ai_usage_guardrails.sql`
 9. `0009_account_deletion_semantics.sql`
 10. `0010_ai_retention_defaults.sql`
+11. `0011_household_lifecycle.sql`
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
