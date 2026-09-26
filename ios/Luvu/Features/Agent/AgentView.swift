@@ -25,6 +25,7 @@ struct AgentView: View {
     ]
     @State private var draft = ""
     @State private var latestTurn: LuvuAgentTurn?
+    @State private var threadID: UUID?
     @State private var isSending = false
     @State private var errorMessage: String?
 
@@ -312,8 +313,10 @@ struct AgentView: View {
         do {
             let turn = try await agent.send(
                 householdID: householdID,
-                message: clean
+                message: clean,
+                threadID: threadID
             )
+            threadID = turn.threadID
             latestTurn = turn
 
             let response = [
