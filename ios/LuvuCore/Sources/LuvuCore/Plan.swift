@@ -19,7 +19,7 @@ public struct Plan: Identifiable, Codable, Equatable, Sendable {
     public var travelMinutes: Int
     public var targetArrivalAt: Date?
     public var calendarEventID: String?
-    public var createdBy: UUID
+    public var createdBy: UUID?
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -53,7 +53,7 @@ public struct Plan: Identifiable, Codable, Equatable, Sendable {
         travelMinutes: Int = 0,
         targetArrivalAt: Date? = nil,
         calendarEventID: String? = nil,
-        createdBy: UUID,
+        createdBy: UUID?,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
