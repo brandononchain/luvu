@@ -208,6 +208,29 @@ Deno.serve(async (request) => {
       proposal.sourceText = input.sourceText;
     }
 
+    const extractionLog = await fetch(
+      `${supabaseURL}/rest/v1/ai_extractions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          apikey: anonKey,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify({
+          household_id: input.householdID,
+          source_text: input.sourceText,
+          proposal: parsed,
+          model
+        })
+      }
+    );
+
+    if (!extractionLog.ok) {
+      console.error("Extraction log failed", extractionLog.status, await extractionLog.text());
+    }
+
     return Response.json(parsed);
   } catch (error) {
     console.error(error);
