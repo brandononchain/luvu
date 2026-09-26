@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import LuvuCore
 
 struct MessagesRootView: View {
@@ -6,19 +7,24 @@ struct MessagesRootView: View {
 
     let onSendCard: (UUID, String) -> Void
     let onOpenApp: () -> Void
+    let onEditSaved: () -> Void
 
     init(
         initialText: String = "",
+        editingItemID: UUID? = nil,
         onSendCard: @escaping (UUID, String) -> Void,
-        onOpenApp: @escaping () -> Void
+        onOpenApp: @escaping () -> Void,
+        onEditSaved: @escaping () -> Void = {}
     ) {
         _model = StateObject(
             wrappedValue: MessagesModel(
-                initialText: initialText
+                initialText: initialText,
+                editingItemID: editingItemID
             )
         )
         self.onSendCard = onSendCard
         self.onOpenApp = onOpenApp
+        self.onEditSaved = onEditSaved
     }
 
     var body: some View {
@@ -117,7 +123,11 @@ struct MessagesRootView: View {
 
     private var capture: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("What are we figuring out?")
+            Text(
+                model.editingItemID == nil
+                    ? "What are we figuring out?"
+                    : "Make a quick change"
+            )
                 .font(
                     .system(
                         size: 25,
@@ -144,7 +154,12 @@ struct MessagesRootView: View {
 
                 Button {
                     Task {
-                        await model.capture()
+                        let savedEdit = await model.submit()
+                        if savedEdit {
+                            UINotificationFeedbackGenerator()
+                                .notificationOccurred(.success)
+                            onEditSaved()
+                        }
                     }
                 } label: {
                     Image(systemName: "arrow.up")
@@ -180,7 +195,9 @@ struct MessagesRootView: View {
             }
 
             Text(
-                "You review what luvu understood before anything is added."
+                model.editingItemID == nil
+                    ? "You review what luvu understood before anything is added."
+                    : "This updates the existing luvu bubble — it won’t create a duplicate."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
