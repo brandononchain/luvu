@@ -23,6 +23,28 @@ actor MessagesAPI {
 
     // MARK: - Capture
 
+    func agent(text: String) async throws -> LuvuAgentTurn {
+        var request = URLRequest(
+            url: baseURL.appending(path: "/functions/v1/luvu-agent")
+        )
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            AgentTransportRequest(
+                householdID: snapshot.householdID,
+                message: text,
+                timeZone: TimeZone.current.identifier
+            )
+        )
+
+        let data = try await perform(request)
+        return try JSONDecoder.luvu.decode(
+            LuvuAgentTurn.self,
+            from: data
+        )
+    }
+
     func extract(text: String) async throws -> [SharedItemProposal] {
         var request = URLRequest(
             url: baseURL.appending(path: "/functions/v1/extract-shared-items")
@@ -565,6 +587,12 @@ actor MessagesAPI {
 }
 
 // MARK: - Transport
+
+private struct AgentTransportRequest: Encodable {
+    let householdID: UUID
+    let message: String
+    let timeZone: String
+}
 
 private struct ExtractionTransportRequest: Encodable {
     let householdID: UUID
