@@ -134,10 +134,16 @@ supabase/
 - ✅ **M9** — Explainable shared-life suggestions + preference feedback
 - ✅ **M10** — Native live iMessage bubbles, Ask actions, Plan progress, timing + lightweight edits
 - ✅ **M11** — Household RAG, pgvector semantic memory, feedback ranking + approval-first learning
+- ✅ **M11.2** — Temporal + routine learning from repeated outcomes
+- ✅ **M11.3** — Memory deduplication, conflict audit + supersession
+- ✅ **M12** — Conversational luvu Agent with private thread continuity
+- ✅ **M12.5** — Ask luvu directly inside iMessage
+- ✅ **M13** — Agent telemetry + golden regression evals
+- ✅ **M14** — Live backend + two-iPhone beta configuration/runbook
 
 ### Deployment status
 
-The repository is **feature-code complete through the core M11 memory/RAG foundation with production DB hardening**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
+The dedicated **luvu.my Supabase backend is live** through M14's database/function foundation. The remaining gate is Apple-side: compile/sign the native app and Messages extension in Xcode, install on two physical iPhones, and run the real-couple test plan.
 
 See `docs/RELEASE.md` for the remaining external gates.
 
