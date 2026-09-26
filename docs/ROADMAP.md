@@ -1,131 +1,84 @@
 # luvu roadmap
 
-## M0 — Product foundation ✅
-Product thesis, shared-life primitives, architecture, first schema, shared Swift domain.
+## M0–M10 ✅
 
-## M1 — Native shell + Messages extension ✅
-SwiftUI shell, Messages target, design system, branded product direction.
+Product foundation, native Swift/iMessage shell, shared state, Plans/time intelligence, explicit memory, Moments, reliability/privacy, App Store code/config, proactive intelligence, and interactive `MSMessageLiveLayout` transcript bubbles are shipped.
 
-## M2 — Real shared state ✅
-Auth, pairing, persistent household data, RLS, Realtime, AI proposals, confirmation-before-write.
-
-## M3 — iMessage becomes the product ✅
-- protected App Group session bridge
-- authenticated Messages extension
-- intentional capture inside Messages
-- AI proposal review inside Messages
-- Add to us
-- first-class Plan/Memory promotion
-- tappable luvu message cards
-- deep links
-- main-app fallback
-
-**Exit condition:** a paired couple can capture and commit a shared item from their iMessage conversation.
-
-## M4 — Shared plans + time intelligence ✅
-- first-class plans
-- persisted subtasks
-- plan notes/dates/location
-- target arrival
-- preparation + travel buffers
-- leave-by and get-ready-by derivation
-- EventKit calendar write
-- local timing notifications
-- persisted calendar linkage
-- MapKit travel-time provider
-
-**Exit condition:** luvu can coordinate an appointment, date, trip, or family plan with shared timing.
-
-## M5 — Shared memory graph ✅
-- person/place/preference/routine/decision/fact memory types
-- shared vs private-to-creator visibility
-- provenance: “Why luvu knows this”
-- confidence
-- manual memory creation
-- editing + deletion
-- approved shared memories available to suggestion context
-
-**Exit condition:** memory is explicit, reversible, explainable, and useful to future coordination.
-
-## M6 — Moments + relationship layer ✅
-- notes
-- private household photo storage
-- PhotosPicker upload
-- short-lived signed photo URLs
-- milestones / recaps
-- plan→moment transition
-- optional little-moment suggestions controlled by household setting
-
-**Exit condition:** luvu contains a shared story as well as shared work.
-
-## M7 — Reliability + privacy hardening ✅ code foundation
-- protected offline mutation queue
-- offline task-completion replay
-- idempotency receipts
-- canonical database reconciliation
-- household leave flow
-- export
-- account deletion
-- safe account-deletion FK semantics
-- raw AI source retention off by default
-- persisted privacy preferences
-- audit/device tables
-- SECURITY DEFINER execution lockdown
-- privacy data map
-
-**Live gate:** run Supabase security/performance advisors and two-household RLS tests after the dedicated project is provisioned.
-
-## M8 — App Store production ✅ code/config
-- native Sign in with Apple + nonce
-- App Group entitlement
-- Messages extension entitlement
-- push entitlement + APNs registration
-- device token persistence
-- URL scheme
-- calendar/photo permission descriptions
-- Apple privacy manifest
-- AI request limits
-- App Store review notes
-- release smoke-test checklist
-
-**External gate:** Apple Developer identifiers/profiles, final icon binaries, APNs production credentials, TestFlight/App Store Connect upload, luvu.my legal/support URLs.
-
-## M9 — Intelligence expansion ✅ foundation
-- explainable suggestion engine
-- open-loop detection
-- leave-soon/timing suggestions
-- clarification suggestions
-- weekly preview
-- little-moment prompts
-- plan-template suggestions
-- approved shared-memory context
-- dismissed-suggestion feedback
-- household preference enforcement
-- accepted suggestion → normal luvu proposal → human confirmation
-- cost guardrails
-
-**Invariant:** proactive intelligence never silently creates or changes shared commitments.
-
-## M11 — Agent + Memory Engine ✅ core foundation
+## M11 — Agent + Memory Engine ✅
 
 - Supabase pgvector semantic memory
-- household-scoped hybrid retrieval
-- structured + semantic RAG
-- extraction RAG
-- suggestion RAG
-- retrieval telemetry
-- suggestion → memory usefulness feedback
-- approval-first memory candidates
-- explicit-memory / Plan / Moment indexing
-- historical household backfill
-- private-memory retrieval isolation
+- household-scoped hybrid RAG
+- approved-memory retrieval
+- retrieval telemetry / usefulness feedback
+- approval-first learned memory
+- Plan / Memory / Moment indexing
+- historical backfill
+- household/private isolation
 
-**Invariant:** luvu improves retrieval and household context without silently training shared model weights on private couple data.
+**Invariant:** luvu improves retrieval without silently training shared model weights on private couple data.
+
+## M11.2 — Temporal + Routine Intelligence ✅
+
+- deterministic outcome observations
+- weekday / local-time profiles
+- preparation/travel/completion-offset learning
+- evidence-count confidence
+- five-observation routine-candidate threshold
+- main-app + live-iMessage completion observation
+- routine context for Agent + proactive suggestions
+- human approval before routine becomes durable memory
+
+## M11.3 — Memory Quality + Supersession ✅
+
+- active/superseded/archived memory lifecycle
+- duplicate learned-memory detection
+- changed-value supersession
+- stale semantic vector removal
+- conflict audit records
+- only active durable memory enters normal UI/backfill
+
+## M12 — Conversational luvu Agent ✅
+
+- first-class **Ask luvu** main-app surface
+- household-aware Agent
+- semantic memory + current state + routine context
+- clarification questions
+- typed proposed actions
+- human confirmation before write
+- private persistent Agent threads
+
+## M12.5 — Agent inside iMessage ✅
+
+- Add / Ask modes inside expanded Messages extension
+- private Agent thread continuity
+- proposed Agent actions become normal confirmed live luvu messages
+- no `@luvu` or slash-command syntax
+
+## M13 — Production Intelligence / Evals ✅ foundation
+
+- per-turn Agent telemetry
+- latency
+- token usage when returned by provider
+- memory/routine context counts
+- proposed-action count
+- luvu-specific golden scenarios
+- repeatable Deno eval runner
+
+## M14 — Real-Couple Beta Readiness ✅ code/config
+
+- live Supabase client config
+- Messages extension embedded in host target
+- production bundle IDs/App Group locked
+- Xcode automatic-signing-compatible project
+- exact two-iPhone test runbook
+- TestFlight path documented
+
+**External gate:** Apple signing + Xcode compilation + physical-device validation.
 
 ---
 
-## Next operational phase
+## Tomorrow
 
-The next work is deployment + real-device validation:
+`Mac/Xcode → Phone A + Phone B → pair household → iMessage → live bubbles → Ask luvu → memory/RAG → routines → failures → iterate`
 
-`Dedicated Supabase → migrations/functions → Apple capabilities → two iPhones → TestFlight → real couples`
+See `docs/USER_TESTING.md`.
