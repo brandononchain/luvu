@@ -17,6 +17,23 @@ struct SharedItemRecord: Codable, Sendable {
     let createdAt: Date
     let updatedAt: Date
 
+    enum CodingKeys: String, CodingKey {
+        case id
+        case householdID = "household_id"
+        case kind
+        case title
+        case notes
+        case status
+        case assigneeType = "assignee_type"
+        case assigneeUserID = "assignee_user_id"
+        case dueAt = "due_at"
+        case startsAt = "starts_at"
+        case locationName = "location_name"
+        case createdBy = "created_by"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
     enum DatabaseAssigneeType: String, Codable, Sendable {
         case member
         case together
@@ -64,6 +81,20 @@ struct SharedItemWriteRecord: Encodable, Sendable {
     let startsAt: Date?
     let locationName: String?
     let createdBy: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case kind
+        case title
+        case notes
+        case status
+        case assigneeType = "assignee_type"
+        case assigneeUserID = "assignee_user_id"
+        case dueAt = "due_at"
+        case startsAt = "starts_at"
+        case locationName = "location_name"
+        case createdBy = "created_by"
+    }
 
     init(item: SharedItem, currentUserID: UUID, partnerUserID: UUID?) {
         householdID = item.householdID
