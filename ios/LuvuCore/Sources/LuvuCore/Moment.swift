@@ -19,6 +19,17 @@ public struct Moment: Identifiable, Codable, Equatable, Sendable {
     public var createdBy: UUID
     public var createdAt: Date
 
+    enum CodingKeys: String, CodingKey {
+        case id
+        case householdID = "household_id"
+        case kind, title, body
+        case assetPath = "asset_path"
+        case happenedAt = "happened_at"
+        case relatedPlanID = "related_plan_id"
+        case createdBy = "created_by"
+        case createdAt = "created_at"
+    }
+
     public init(
         id: UUID = UUID(),
         householdID: UUID,
