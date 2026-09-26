@@ -1,46 +1,138 @@
 import SwiftUI
+import LuvuCore
 
 struct MessagesRootView: View {
-    @State private var text = ""
-    let onSend: (String) -> Void
+    @StateObject private var model = MessagesModel()
+
+    let onSendCard: (UUID, String) -> Void
+    let onOpenApp: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("luvu")
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
+            HStack {
+                Text("luvu")
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                Spacer()
+                Text("♡")
+                    .foregroundStyle(Color(red: 0.87, green: 0.65, blue: 0.64))
+            }
 
+            switch model.state {
+            case .signedOut:
+                signedOut
+
+            case .ready:
+                capture
+
+            case .loading:
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("making sense of it…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 110)
+
+            case .review(let proposals):
+                review(proposals)
+
+            case .error(let message):
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(message)
+                        .font(.subheadline)
+                    Button("Try again") { model.reset() }
+                }
+            }
+        }
+        .padding(18)
+        .background(Color(red: 0.988, green: 0.976, blue: 0.957))
+    }
+
+    private var signedOut: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Open luvu once to connect this conversation to your shared life.")
+                .font(.system(size: 15))
+            Button("Open luvu", action: onOpenApp)
+                .buttonStyle(.borderedProminent)
+                .tint(Color(red: 0.36, green: 0.24, blue: 0.23))
+        }
+    }
+
+    private var capture: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Text("What are we figuring out?")
-                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                .font(.system(size: 25, weight: .medium, design: .serif))
 
             HStack(spacing: 10) {
-                TextField("Add something for us…", text: $text)
-                    .font(.system(size: 16))
+                TextField("Add something for us…", text: $model.text, axis: .vertical)
+                    .lineLimit(1...3)
                     .padding(.horizontal, 14)
-                    .frame(height: 52)
-                    .background(Color.white)
+                    .padding(.vertical, 12)
+                    .background(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
                 Button {
-                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    onSend(trimmed)
-                    text = ""
+                    Task { await model.capture() }
                 } label: {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 17, weight: .bold))
-                        .frame(width: 52, height: 52)
-                        .background(Color(red: 0.18, green: 0.16, blue: 0.16))
+                        .frame(width: 50, height: 50)
+                        .background(Color(red: 0.87, green: 0.65, blue: 0.64))
                         .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .clipShape(RoundedRectangle(cornerRadius: 17))
                 }
-                .accessibilityLabel("Add to us")
+                .accessibilityLabel("Ask luvu")
             }
 
-            Text("Turn a thought into something you both can keep track of.")
-                .font(.system(size: 13))
-                .foregroundStyle(Color.secondary)
+            Text("You'll review what luvu understood before it's added.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .padding(18)
-        .background(Color(red: 1.00, green: 0.985, blue: 0.965))
+    }
+
+    private func review(_ proposals: [SharedItemProposal]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Does this look right?")
+                    .font(.system(size: 21, weight: .medium, design: .serif))
+
+                ForEach(proposals) { proposal in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(proposal.title.value ?? "Untitled")
+                            .font(.headline)
+
+                        HStack {
+                            Text(proposal.kind.value?.rawValue.capitalized ?? "Item")
+                            if let startsAt = proposal.startsAt.value {
+                                Text("· " + startsAt.formatted(date: .omitted, time: .shortened))
+                            }
+                            Spacer()
+                            if proposal.needsConfirmation {
+                                Image(systemName: "exclamationmark.circle")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                        Button("Add to us") {
+                            Task {
+                                if let item = await model.confirm(proposal) {
+                                    onSendCard(item.id, item.title)
+                                }
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color(red: 0.36, green: 0.24, blue: 0.23))
+                    }
+                    .padding(12)
+                    .background(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+
+                Button("Change", role: .cancel) { model.reset() }
+                    .frame(minHeight: 44)
+            }
+        }
+        .frame(maxHeight: 260)
     }
 }
