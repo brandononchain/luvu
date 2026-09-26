@@ -39,6 +39,9 @@ struct PlansView: View {
             .navigationTitle("Plans")
             .task { await load() }
             .refreshable { await load() }
+            .onChange(of: session.sharedLifeRevision) { _, _ in
+                Task { await load() }
+            }
         }
     }
 
