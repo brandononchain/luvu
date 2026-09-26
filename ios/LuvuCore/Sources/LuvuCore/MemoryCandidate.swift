@@ -12,6 +12,7 @@ public struct MemoryCandidate: Identifiable, Codable, Equatable, Sendable {
     public let sourceType: String?
     public let sourceID: UUID?
     public let confidence: Double
+    public let importance: Double
     public let status: String
     public let createdAt: Date
     public let resolvedAt: Date?
@@ -28,6 +29,7 @@ public struct MemoryCandidate: Identifiable, Codable, Equatable, Sendable {
         case sourceType = "source_type"
         case sourceID = "source_id"
         case confidence
+        case importance
         case status
         case createdAt = "created_at"
         case resolvedAt = "resolved_at"
