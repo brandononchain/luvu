@@ -13,22 +13,32 @@
 - ✅ M8 App Store production code/config
 - ✅ M9 Explainable intelligence
 - ✅ M10 Native live iMessage bubble interaction (code)
+- ✅ M11 Agent + semantic memory/RAG foundation (code)
 
 ## External provisioning gates
 
 These cannot be completed by repository code alone:
 
 - create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0012`
+- apply migrations `0001` through `0015`
 - run Supabase security + performance advisors
-- deploy `extract-shared-items`, `delete-account`, and `shared-life-suggestions`
-- set OpenAI and server-side Supabase secrets
+- deploy Edge Functions:
+  - `extract-shared-items`
+  - `shared-life-suggestions`
+  - `delete-account`
+  - `memory-index`
+  - `memory-retrieve`
+  - `memory-distill`
+  - `resolve-memory-candidate`
+  - `memory-backfill`
+- set OpenAI + embedding + server-side Supabase secrets
 - configure Supabase Apple Auth provider
 - configure Apple Developer App IDs
 - configure App Group `group.my.luvu.shared`
 - configure Messages + Sign in with Apple + APNs
 - add final production app-icon binaries
 - build/archive in Xcode on macOS
+- run M11 household backfill + retrieval isolation tests
 - validate M10 live transcript layouts on two physical iPhones
 - upload archive to App Store Connect / TestFlight
 - provide public privacy/support URLs on luvu.my
