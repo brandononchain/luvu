@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import LuvuCore
 
 private struct AgentChatMessage: Identifiable {
