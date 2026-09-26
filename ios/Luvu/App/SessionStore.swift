@@ -285,6 +285,20 @@ final class SessionStore: ObservableObject {
                 .value
 
             replace(updated.domain(currentUserID: userID))
+
+            _ = try? await memoryEngine.distill(
+                householdID: item.householdID,
+                sourceType: "shared_item",
+                sourceID: item.id,
+                sourceText: [
+                    "Completed shared item.",
+                    "Kind: \(item.kind.rawValue).",
+                    "Title: \(item.title).",
+                    item.locationName.map { "Location: \($0)." }
+                ]
+                .compactMap { $0 }
+                .joined(separator: " ")
+            )
         } catch {
             if let payload = try? JSONEncoder().encode(item.id) {
                 try? await OfflineMutationQueue.shared.enqueue(
