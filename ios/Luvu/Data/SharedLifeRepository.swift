@@ -25,6 +25,64 @@ actor SharedLifeRepository {
             .value
     }
 
+    func addPlanItem(
+        planID: UUID,
+        householdID: UUID,
+        title: String,
+        createdBy: UUID,
+        sortOrder: Int
+    ) async throws -> PlanItemRecord {
+        try await supabase
+            .from("plan_items")
+            .insert(
+                CreatePlanItemRecord(
+                    planID: planID,
+                    householdID: householdID,
+                    title: title,
+                    assigneeType: "unassigned",
+                    sortOrder: sortOrder,
+                    createdBy: createdBy
+                )
+            )
+            .select()
+            .single()
+            .execute()
+            .value
+    }
+
+    func completePlanItem(id: UUID, completed: Bool) async throws {
+        try await supabase
+            .from("plan_items")
+            .update(
+                PlanItemCompletionPatch(
+                    completedAt: completed ? .now : nil
+                )
+            )
+            .eq("id", value: id.uuidString)
+            .execute()
+    }
+
+    func updatePlanTiming(
+        planID: UUID,
+        preparationMinutes: Int,
+        travelMinutes: Int,
+        targetArrivalAt: Date?,
+        calendarEventID: String? = nil
+    ) async throws {
+        try await supabase
+            .from("plans")
+            .update(
+                PlanTimingPatch(
+                    preparationMinutes: max(0, preparationMinutes),
+                    travelMinutes: max(0, travelMinutes),
+                    targetArrivalAt: targetArrivalAt,
+                    calendarEventID: calendarEventID
+                )
+            )
+            .eq("id", value: planID.uuidString)
+            .execute()
+    }
+
     func memories(householdID: UUID) async throws -> [SharedMemory] {
         try await supabase
             .from("shared_memories")
@@ -35,6 +93,37 @@ actor SharedLifeRepository {
             .value
     }
 
+    func createMemory(_ memory: SharedMemory) async throws {
+        try await supabase.from("shared_memories").insert(memory).execute()
+    }
+
+    func updateMemory(
+        id: UUID,
+        key: String,
+        value: String,
+        visibility: MemoryVisibility
+    ) async throws {
+        try await supabase
+            .from("shared_memories")
+            .update(
+                MemoryPatch(
+                    key: key,
+                    value: value,
+                    visibility: visibility
+                )
+            )
+            .eq("id", value: id.uuidString)
+            .execute()
+    }
+
+    func deleteMemory(id: UUID) async throws {
+        try await supabase
+            .from("shared_memories")
+            .delete()
+            .eq("id", value: id.uuidString)
+            .execute()
+    }
+
     func moments(householdID: UUID) async throws -> [Moment] {
         try await supabase
             .from("moments")
@@ -43,10 +132,6 @@ actor SharedLifeRepository {
             .order("happened_at", ascending: false)
             .execute()
             .value
-    }
-
-    func createMemory(_ memory: SharedMemory) async throws {
-        try await supabase.from("shared_memories").insert(memory).execute()
     }
 
     func createMoment(_ moment: Moment) async throws {
@@ -66,6 +151,12 @@ actor SharedLifeRepository {
                 options: FileOptions(contentType: "image/jpeg")
             )
         return path
+    }
+
+    func signedMomentURL(path: String) async throws -> URL {
+        try await supabase.storage
+            .from("moments")
+            .createSignedURL(path: path, expiresIn: 60 * 30)
     }
 
     func createPlan(_ plan: Plan) async throws -> Plan {
@@ -97,4 +188,50 @@ struct PlanItemRecord: Codable, Identifiable, Sendable {
         case dueAt = "due_at"
         case sortOrder = "sort_order"
     }
+}
+
+private struct CreatePlanItemRecord: Encodable {
+    let planID: UUID
+    let householdID: UUID
+    let title: String
+    let assigneeType: String
+    let sortOrder: Int
+    let createdBy: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case planID = "plan_id"
+        case householdID = "household_id"
+        case title
+        case assigneeType = "assignee_type"
+        case sortOrder = "sort_order"
+        case createdBy = "created_by"
+    }
+}
+
+private struct PlanItemCompletionPatch: Encodable {
+    let completedAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case completedAt = "completed_at"
+    }
+}
+
+private struct PlanTimingPatch: Encodable {
+    let preparationMinutes: Int
+    let travelMinutes: Int
+    let targetArrivalAt: Date?
+    let calendarEventID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case preparationMinutes = "preparation_minutes"
+        case travelMinutes = "travel_minutes"
+        case targetArrivalAt = "target_arrival_at"
+        case calendarEventID = "calendar_event_id"
+    }
+}
+
+private struct MemoryPatch: Encodable {
+    let key: String
+    let value: String
+    let visibility: MemoryVisibility
 }
