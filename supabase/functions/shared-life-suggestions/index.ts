@@ -139,7 +139,8 @@ Deno.serve(async (request) => {
       plansResult,
       memoryResult,
       settingsResult,
-      feedbackResult
+      feedbackResult,
+      routinesResult
     ] = await Promise.all([
       supabase
         .from("shared_items")
@@ -178,7 +179,18 @@ Deno.serve(async (request) => {
         .select("suggestion_fingerprint,status")
         .eq("household_id", input.householdID)
         .eq("status", "dismissed")
-        .limit(50)
+        .limit(50),
+
+      supabase
+        .from("routine_profiles")
+        .select(
+          "id,label,local_weekday,typical_local_minute,occurrence_count,average_completion_offset_minutes,average_preparation_minutes,average_travel_minutes,confidence,status,last_observed_at"
+        )
+        .eq("household_id", input.householdID)
+        .in("status", ["candidate", "approved"])
+        .gte("confidence", 0.55)
+        .order("confidence", { ascending: false })
+        .limit(20)
     ]);
 
     if (
@@ -187,6 +199,7 @@ Deno.serve(async (request) => {
       || memoryResult.error
       || settingsResult.error
       || feedbackResult.error
+      || routinesResult.error
     ) {
       return Response.json(
         { error: "context_query_failed" },
@@ -232,7 +245,8 @@ Deno.serve(async (request) => {
           instructions: [
             "You are luvu's coordination suggestion engine for a couple.",
             "Use only supplied household state and approved retrieved memory.",
-            "Retrieved memory can explain routines, preferences, places, people, and prior decisions but never authorizes a new commitment.",
+            "Retrieved memory and learned routine profiles can explain routines, preferences, places, people, and prior decisions but never authorize a new commitment.",
+            "A routine profile is observed behavior, not an obligation. Use it only when relevant to current coordination.",
             "Never infer relationship quality, emotions, intent, blame, or private facts.",
             "Never create commitments or take actions.",
             "Suggestions must be optional, calm, concrete, explainable, and grounded in supplied context.",
@@ -264,7 +278,8 @@ Deno.serve(async (request) => {
               little_moment_prompts: true,
               weekly_preview: true
             },
-            dismissedFeedback: feedbackResult.data ?? []
+            dismissedFeedback: feedbackResult.data ?? [],
+            learnedRoutines: routinesResult.data ?? []
           }),
           text: {
             format: {
