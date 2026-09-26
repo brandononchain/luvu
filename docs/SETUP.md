@@ -44,6 +44,7 @@ Apply in order:
 9. `0009_account_deletion_semantics.sql`
 10. `0010_ai_retention_defaults.sql`
 11. `0011_household_lifecycle.sql`
+12. `0012_m10_live_bubbles.sql`
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
@@ -115,7 +116,12 @@ The checked-in entitlements are code configuration; they still require matching 
 18. Dismiss a suggestion and verify the exact suggestion is not repeated.
 19. Export household data.
 20. Delete an account and verify the remaining partner retains shared content cleanly.
-21. Sign out and verify the Messages extension no longer uses the cleared session.
+21. In a live transcript bubble, complete a Do/Be item without opening the app.
+22. Send an Ask and answer Yes / No / Later from the other phone; verify both bubbles refresh.
+23. Create a Plan, add subtasks, and verify progress updates in the transcript.
+24. Save Plan timing and verify the live bubble surfaces leave-by state near the threshold.
+25. Tap Edit on a transcript bubble, change its title, and verify no duplicate item is created.
+26. Sign out and verify the Messages extension no longer uses the cleared session.
 
 ## Release validation
 
