@@ -13,7 +13,7 @@ struct SharedItemRecord: Codable, Sendable {
     let dueAt: Date?
     let startsAt: Date?
     let locationName: String?
-    let createdBy: UUID
+    let createdBy: UUID?
     let createdAt: Date
     let updatedAt: Date
 
@@ -80,7 +80,7 @@ struct SharedItemWriteRecord: Encodable, Sendable {
     let dueAt: Date?
     let startsAt: Date?
     let locationName: String?
-    let createdBy: UUID
+    let createdBy: UUID?
 
     enum CodingKeys: String, CodingKey {
         case householdID = "household_id"
