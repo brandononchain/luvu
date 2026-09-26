@@ -126,6 +126,16 @@ Deno.serve(async (request) => {
       );
     }
 
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
+
+    if (userError || !userData.user) {
+      return Response.json(
+        { error: "unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) {
       return Response.json(
@@ -206,6 +216,10 @@ Deno.serve(async (request) => {
 
     const rows = candidates.map((candidate: any) => ({
       household_id: input.householdID,
+      proposed_for_user_id:
+        candidate.visibility === "privateToCreator"
+          ? userData.user.id
+          : null,
       kind: candidate.kind,
       key: candidate.key,
       value: candidate.value,
@@ -214,12 +228,20 @@ Deno.serve(async (request) => {
       source_type: input.sourceType,
       source_id: input.sourceID,
       confidence: candidate.confidence,
+      importance: candidate.importance,
       status: "pending"
     }));
 
     const { data, error } = await supabase
       .from("memory_candidates")
-      .insert(rows)
+      .upsert(
+        rows,
+        {
+          onConflict:
+            "household_id,source_type,source_id,key,value",
+          ignoreDuplicates: true
+        }
+      )
       .select();
 
     if (error) {
