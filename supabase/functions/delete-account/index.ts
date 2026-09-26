@@ -72,6 +72,21 @@ Deno.serve(async (request) => {
       return Response.json({ error: "private_memory_cleanup_failed" }, { status: 500 });
     }
 
+    const { error: privateSemanticMemoryError } = await admin
+      .from("memory_documents")
+      .delete()
+      .eq("household_id", householdID)
+      .eq("owner_user_id", userID)
+      .eq("visibility", "privateToCreator");
+
+    if (privateSemanticMemoryError) {
+      console.error(privateSemanticMemoryError);
+      return Response.json(
+        { error: "private_semantic_memory_cleanup_failed" },
+        { status: 500 }
+      );
+    }
+
     if ((count ?? 0) === 0) {
       // No partner remains. Delete the household so all shared data cascades cleanly.
       const { error: householdDeleteError } = await admin
