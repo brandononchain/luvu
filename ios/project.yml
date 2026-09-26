@@ -44,6 +44,8 @@ targets:
         NSCalendarsFullAccessUsageDescription: "luvu can add plans you choose to your calendar."
         NSPhotoLibraryUsageDescription: "luvu can add photos you choose to your shared moments."
         NSPhotoLibraryAddUsageDescription: "luvu can save shared moments you choose."
+        SUPABASE_URL: "$(SUPABASE_URL)"
+        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - luvu
@@ -69,6 +71,9 @@ targets:
     info:
       path: LuvuMessages/Info.plist
       properties:
+        CFBundleDisplayName: luvu
+        SUPABASE_URL: "$(SUPABASE_URL)"
+        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.message-payload-provider
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
