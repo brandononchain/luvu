@@ -239,21 +239,18 @@ final class SessionStore: ObservableObject {
     func complete(_ item: SharedItem) async {
         guard let userID = supabase.auth.currentUser?.id else { return }
 
-        await perform {
-            var changed = item
-            changed.status = .completed
-            changed.updatedAt = .now
+        isWorking = true
+        defer { isWorking = false }
 
-            let partnerID = try await fetchPartner()?.userID
-            let record = SharedItemWriteRecord(
-                item: changed,
-                currentUserID: userID,
-                partnerUserID: partnerID
+        do {
+            let patch = SharedItemCompletionPatch(
+                status: .completed,
+                completedAt: .now
             )
 
             let updated: SharedItemRecord = try await supabase
                 .from("shared_items")
-                .update(record)
+                .update(patch)
                 .eq("id", value: item.id.uuidString)
                 .select()
                 .single()
@@ -261,6 +258,22 @@ final class SessionStore: ObservableObject {
                 .value
 
             replace(updated.domain(currentUserID: userID))
+        } catch {
+            if let payload = try? JSONEncoder().encode(item.id) {
+                try? await OfflineMutationQueue.shared.enqueue(
+                    PendingMutation(
+                        operation: .completeSharedItem,
+                        resourceID: item.id,
+                        payload: payload
+                    )
+                )
+            }
+
+            var optimistic = item
+            optimistic.status = .completed
+            optimistic.updatedAt = .now
+            replace(optimistic)
+            errorMessage = "Saved offline. luvu will sync this when you're connected again."
         }
     }
 
@@ -297,6 +310,7 @@ final class SessionStore: ObservableObject {
             .value
 
         items = rows.map { $0.domain(currentUserID: userID) }
+        await replayOfflineMutations()
 
         if let partner = try await fetchPartner() {
             partnerName = partner.displayName
@@ -319,6 +333,54 @@ final class SessionStore: ObservableObject {
             deepLinkedPlanID = id
         case .capture:
             break
+        }
+    }
+
+    private func replayOfflineMutations() async {
+        let pending = await OfflineMutationQueue.shared.all()
+
+        for mutation in pending where mutation.attempts < 5 {
+            do {
+                switch mutation.operation {
+                case .completeSharedItem:
+                    let itemID = try JSONDecoder().decode(UUID.self, from: mutation.payload)
+                    try await supabase
+                        .from("shared_items")
+                        .update(
+                            SharedItemCompletionPatch(
+                                status: .completed,
+                                completedAt: .now
+                            )
+                        )
+                        .eq("id", value: itemID.uuidString)
+                        .execute()
+
+                    if let householdID,
+                       let userID = supabase.auth.currentUser?.id {
+                        try? await supabase
+                            .from("mutation_receipts")
+                            .upsert(
+                                MutationReceiptRecord(
+                                    idempotencyKey: mutation.id,
+                                    householdID: householdID,
+                                    userID: userID,
+                                    operation: mutation.operation.rawValue,
+                                    resourceID: itemID
+                                ),
+                                onConflict: "idempotency_key"
+                            )
+                            .execute()
+                    }
+
+                    try await OfflineMutationQueue.shared.acknowledge(mutation.id)
+
+                case .createMoment, .createMemory:
+                    // These operations are reserved for the next offline writer path.
+                    try await OfflineMutationQueue.shared.recordFailure(mutation.id)
+                }
+            } catch {
+                try? await OfflineMutationQueue.shared.recordFailure(mutation.id)
+            }
         }
     }
 
@@ -495,6 +557,32 @@ struct HouseholdMemberRow: Codable, Sendable {
         case userID = "user_id"
         case displayName = "display_name"
         case joinedAt = "joined_at"
+    }
+}
+
+private struct SharedItemCompletionPatch: Encodable {
+    let status: SharedItemStatus
+    let completedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case completedAt = "completed_at"
+    }
+}
+
+private struct MutationReceiptRecord: Encodable {
+    let idempotencyKey: UUID
+    let householdID: UUID
+    let userID: UUID
+    let operation: String
+    let resourceID: UUID?
+
+    enum CodingKeys: String, CodingKey {
+        case idempotencyKey = "idempotency_key"
+        case householdID = "household_id"
+        case userID = "user_id"
+        case operation
+        case resourceID = "resource_id"
     }
 }
 
