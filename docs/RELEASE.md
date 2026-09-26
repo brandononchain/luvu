@@ -9,49 +9,63 @@
 - ✅ M4 Plans + time intelligence
 - ✅ M5 Shared memory
 - ✅ M6 Moments
-- ✅ M7 Reliability/privacy foundation
+- ✅ M7 Reliability/privacy
 - ✅ M8 App Store production code/config
 - ✅ M9 Explainable intelligence
-- ✅ M10 Native live iMessage bubble interaction (code)
-- ✅ M11 Agent + semantic memory/RAG foundation (code)
+- ✅ M10 live iMessage bubbles
+- ✅ M11 RAG + semantic memory
+- ✅ M11.2 temporal/routine intelligence
+- ✅ M11.3 memory supersession/conflict handling
+- ✅ M12 conversational luvu Agent
+- ✅ M12.5 Agent inside iMessage
+- ✅ M13 telemetry + golden eval harness
+- ✅ M14 two-iPhone beta configuration/runbook
 
-## External provisioning gates
+## Live backend
 
-These cannot be completed by repository code alone:
+The dedicated luvu Supabase project is provisioned and migrations `0001` through `0026` are applied.
 
-- create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0020`
-- run Supabase security + performance advisors
-- deploy Edge Functions:
-  - `extract-shared-items`
-  - `shared-life-suggestions`
-  - `delete-account`
-  - `memory-index`
-  - `memory-retrieve`
-  - `memory-distill`
-  - `resolve-memory-candidate`
-  - `memory-backfill`
-  - `luvu-agent`
-- set OpenAI + embedding + server-side Supabase secrets
-- configure Supabase Apple Auth provider
-- configure Apple Developer App IDs
-- configure App Group `group.my.luvu.shared`
-- configure Messages + Sign in with Apple + APNs
-- add final production app-icon binaries
-- build/archive in Xcode on macOS
-- run M11 household backfill + retrieval isolation tests
-- validate M10 live transcript layouts on two physical iPhones
-- upload archive to App Store Connect / TestFlight
-- provide public privacy/support URLs on luvu.my
+Production Edge Functions are deployed with JWT verification:
 
-The connected Supabase account currently exposes only **Roam App**. It has intentionally not been modified.
+- `extract-shared-items`
+- `shared-life-suggestions`
+- `delete-account`
+- `memory-index`
+- `memory-retrieve`
+- `memory-distill`
+- `resolve-memory-candidate`
+- `memory-backfill`
+- `luvu-agent`
+- `observe-outcome`
+
+A real three-user Auth/RLS integration test passed household pairing, partner access, outsider isolation, private-memory isolation, and partner mutation synchronization.
+
+## Remaining external gates
+
+Before the first real AI test:
+
+- set `OPENAI_API_KEY` in Supabase Edge Function secrets
+
+Before running on iPhone:
+
+- select the Apple Developer Team for both Xcode targets
+- register/attach App Group `group.my.luvu.shared`
+- ensure the app + Messages extension provisioning profiles match
+- enable Developer Mode on test iPhones if prompted
+- compile on macOS/Xcode
+
+Before TestFlight:
+
+- create the App Store Connect app record
+- archive with current supported Xcode
+- validate signing + privacy report
+- upload the archive
+- configure internal/external testing as desired
 
 ## Validation limitation
 
-This repository was shipped through the connected GitHub API. The current execution environment cannot clone GitHub over shell DNS and does not provide macOS/Xcode, so no claim is made that a signed iOS archive has been compiled here.
+Backend/database validation has been run live.
 
-Current Supabase and OpenAI API signatures used in the repository were checked against live documentation during implementation.
+This environment does not provide macOS/Xcode, so no claim is made that the current Swift source has been compiled into a signed iOS archive here.
 
-## Release smoke test
-
-Use the complete two-device checklist in `docs/SETUP.md` before the first TestFlight build.
+The next source-of-truth validation is a local Xcode build followed by the two-device flow in `docs/USER_TESTING.md`.
