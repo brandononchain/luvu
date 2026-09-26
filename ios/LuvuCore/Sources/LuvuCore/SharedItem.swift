@@ -34,7 +34,7 @@ public struct SharedItem: Identifiable, Codable, Equatable, Sendable {
     public var startsAt: Date?
     public var locationName: String?
     public var status: SharedItemStatus
-    public var createdBy: UUID
+    public var createdBy: UUID?
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -49,7 +49,7 @@ public struct SharedItem: Identifiable, Codable, Equatable, Sendable {
         startsAt: Date? = nil,
         locationName: String? = nil,
         status: SharedItemStatus = .active,
-        createdBy: UUID,
+        createdBy: UUID?,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
