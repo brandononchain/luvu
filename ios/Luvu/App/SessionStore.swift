@@ -18,19 +18,22 @@ final class SessionStore: ObservableObject {
     @Published var proposals: [SharedItemProposal] = []
     @Published var isWorking = false
     @Published var errorMessage: String?
+    @Published var deepLinkedItemID: UUID?
+    @Published var deepLinkedPlanID: UUID?
 
     private let supabase = SupabaseProvider.client
     private var itemRealtimeTask: Task<Void, Never>?
     private var memberRealtimeTask: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
+    private var realtimeHouseholdID: UUID?
 
     func bootstrap() async {
         guard authTask == nil else { return }
 
         authTask = Task { [weak self] in
             guard let self else { return }
-            for await (_, session) in await supabase.auth.authStateChanges {
-                await self.handleAuthSession(session)
+            for await (_, authSession) in await supabase.auth.authStateChanges {
+                await self.handleAuthSession(authSession)
             }
         }
 
@@ -53,9 +56,45 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    func signInWithApple(idToken: String, nonce: String) async {
+        await perform {
+            _ = try await supabase.auth.signInWithIdToken(
+                credentials: OpenIDConnectCredentials(
+                    provider: .apple,
+                    idToken: idToken,
+                    nonce: nonce
+                )
+            )
+        }
+    }
+
     func signOut() async {
         await perform {
             try await supabase.auth.signOut()
+            reset()
+            phase = .signedOut
+        }
+    }
+
+    func leaveHousehold() async {
+        await perform {
+            try await supabase.rpc("leave_household").execute()
+            stopRealtime()
+            householdID = nil
+            items = []
+            proposals = []
+            partnerName = "your person"
+            SharedSessionBridge.clear()
+            phase = .needsPairing
+        }
+    }
+
+    func deleteAccount() async {
+        await perform {
+            let _: DeleteAccountResponse = try await supabase.functions.invoke(
+                "delete-account"
+            )
+            try? await supabase.auth.signOut()
             reset()
             phase = .signedOut
         }
@@ -75,6 +114,7 @@ final class SessionStore: ObservableObject {
             householdID = invite.householdID
             phase = .needsPairing
             startRealtime(householdID: invite.householdID)
+            syncSharedSession()
             return invite
         }
     }
@@ -87,7 +127,6 @@ final class SessionStore: ObservableObject {
                 .rpc("get_or_create_household_invite")
                 .execute()
                 .value
-
             return rows.first
         }
     }
@@ -216,6 +255,7 @@ final class SessionStore: ObservableObject {
             partnerName = "your person"
             phase = .needsPairing
             stopRealtime()
+            SharedSessionBridge.clear()
             return
         }
 
@@ -239,7 +279,20 @@ final class SessionStore: ObservableObject {
             phase = .needsPairing
         }
 
+        syncSharedSession()
         startRealtime(householdID: current)
+    }
+
+    func handle(url: URL) {
+        guard let link = LuvuDeepLink(url: url) else { return }
+        switch link {
+        case .sharedItem(let id):
+            deepLinkedItemID = id
+        case .plan(let id):
+            deepLinkedPlanID = id
+        case .capture:
+            break
+        }
     }
 
     private func fetchPartner() async throws -> HouseholdMemberRow? {
@@ -258,8 +311,8 @@ final class SessionStore: ObservableObject {
         return members.first { $0.userID != userID }
     }
 
-    private func handleAuthSession(_ session: Session?) async {
-        guard session != nil else {
+    private func handleAuthSession(_ authSession: Session?) async {
+        guard authSession != nil else {
             reset()
             phase = .signedOut
             return
@@ -273,8 +326,30 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    private func syncSharedSession() {
+        guard
+            let householdID,
+            let current = supabase.auth.currentSession
+        else {
+            SharedSessionBridge.clear()
+            return
+        }
+
+        let snapshot = SharedSessionSnapshot(
+            accessToken: current.accessToken,
+            refreshToken: current.refreshToken,
+            userID: current.user.id,
+            householdID: householdID,
+            partnerName: partnerName,
+            expiresAt: Date(timeIntervalSince1970: current.expiresAt)
+        )
+        try? SharedSessionBridge.write(snapshot)
+    }
+
     private func startRealtime(householdID: UUID) {
+        guard realtimeHouseholdID != householdID else { return }
         stopRealtime()
+        realtimeHouseholdID = householdID
 
         itemRealtimeTask = Task { [weak self] in
             guard let self else { return }
@@ -324,6 +399,7 @@ final class SessionStore: ObservableObject {
         memberRealtimeTask?.cancel()
         itemRealtimeTask = nil
         memberRealtimeTask = nil
+        realtimeHouseholdID = nil
     }
 
     private func replace(_ item: SharedItem) {
@@ -340,6 +416,9 @@ final class SessionStore: ObservableObject {
         items = []
         proposals = []
         partnerName = "your person"
+        deepLinkedItemID = nil
+        deepLinkedPlanID = nil
+        SharedSessionBridge.clear()
     }
 
     private func perform(_ operation: () async throws -> Void) async {
@@ -390,6 +469,10 @@ struct HouseholdMemberRow: Codable, Sendable {
         case displayName = "display_name"
         case joinedAt = "joined_at"
     }
+}
+
+private struct DeleteAccountResponse: Decodable {
+    let deleted: Bool
 }
 
 enum LuvuError: LocalizedError {
