@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct LuvuApp: App {
+    @UIApplicationDelegateAdaptor(PushRegistrationDelegate.self)
+    private var pushDelegate
+
     @StateObject private var sessionStore = SessionStore()
 
     var body: some Scene {
