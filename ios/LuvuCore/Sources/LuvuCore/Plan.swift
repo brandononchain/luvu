@@ -15,9 +15,30 @@ public struct Plan: Identifiable, Codable, Equatable, Sendable {
     public var endsAt: Date?
     public var locationName: String?
     public var status: PlanStatus
+    public var preparationMinutes: Int
+    public var travelMinutes: Int
+    public var targetArrivalAt: Date?
+    public var calendarEventID: String?
     public var createdBy: UUID
     public var createdAt: Date
     public var updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case householdID = "household_id"
+        case title, notes
+        case startsAt = "starts_at"
+        case endsAt = "ends_at"
+        case locationName = "location_name"
+        case status
+        case preparationMinutes = "preparation_minutes"
+        case travelMinutes = "travel_minutes"
+        case targetArrivalAt = "target_arrival_at"
+        case calendarEventID = "calendar_event_id"
+        case createdBy = "created_by"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
 
     public init(
         id: UUID = UUID(),
@@ -28,6 +49,10 @@ public struct Plan: Identifiable, Codable, Equatable, Sendable {
         endsAt: Date? = nil,
         locationName: String? = nil,
         status: PlanStatus = .active,
+        preparationMinutes: Int = 0,
+        travelMinutes: Int = 0,
+        targetArrivalAt: Date? = nil,
+        calendarEventID: String? = nil,
         createdBy: UUID,
         createdAt: Date = .now,
         updatedAt: Date = .now
@@ -40,6 +65,10 @@ public struct Plan: Identifiable, Codable, Equatable, Sendable {
         self.endsAt = endsAt
         self.locationName = locationName
         self.status = status
+        self.preparationMinutes = max(0, preparationMinutes)
+        self.travelMinutes = max(0, travelMinutes)
+        self.targetArrivalAt = targetArrivalAt
+        self.calendarEventID = calendarEventID
         self.createdBy = createdBy
         self.createdAt = createdAt
         self.updatedAt = updatedAt
