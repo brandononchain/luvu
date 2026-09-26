@@ -17,7 +17,7 @@ const outputSchema = {
         type: "object",
         additionalProperties: false,
         properties: {
-          id: { type: "string" },
+          id: { type: ["string", "null"] },
           householdID: { type: "string" },
           kind: {
             type: "string",
@@ -211,7 +211,7 @@ Deno.serve(async (request) => {
     for (const suggestion of parsed.suggestions ?? []) {
       suggestion.householdID = input.householdID;
       suggestion.createdAt = suggestion.createdAt || now;
-      suggestion.id = suggestion.id || crypto.randomUUID();
+      suggestion.id = crypto.randomUUID();
     }
 
     return Response.json(parsed);
