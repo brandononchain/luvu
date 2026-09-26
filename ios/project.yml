@@ -22,26 +22,28 @@ targets:
         product: LuvuCore
       - package: Supabase
         product: Supabase
+      - target: LuvuMessages
+        embed: true
     entitlements:
       path: Luvu/Luvu.entitlements
+    configFiles:
+      Debug: Config/Luvu.xcconfig
+      Release: Config/Luvu.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app
         SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
-        SUPABASE_URL: "$(SUPABASE_URL)"
-        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
     info:
       path: Luvu/Info.plist
       properties:
+        CFBundleDisplayName: luvu
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         NSCalendarsFullAccessUsageDescription: "luvu can add plans you choose to your calendar."
         NSPhotoLibraryUsageDescription: "luvu can add photos you choose to your shared moments."
         NSPhotoLibraryAddUsageDescription: "luvu can save shared moments you choose."
-        SUPABASE_URL: "$(SUPABASE_URL)"
-        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - luvu
@@ -56,18 +58,17 @@ targets:
         product: LuvuCore
     entitlements:
       path: LuvuMessages/LuvuMessages.entitlements
+    configFiles:
+      Debug: Config/Luvu.xcconfig
+      Release: Config/Luvu.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app.messages
         SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
-        SUPABASE_URL: "$(SUPABASE_URL)"
-        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
     info:
       path: LuvuMessages/Info.plist
       properties:
-        SUPABASE_URL: "$(SUPABASE_URL)"
-        SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.message-payload-provider
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
