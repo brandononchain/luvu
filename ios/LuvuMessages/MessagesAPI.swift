@@ -158,7 +158,22 @@ actor MessagesAPI {
         )
 
         _ = try await perform(request)
-        return try await fetchSnapshot(id: id)
+
+        let updated = try await fetchSnapshot(id: id)
+
+        Task {
+            try? await self.distillMemory(
+                sourceType: "shared_item",
+                sourceID: id,
+                sourceText: [
+                    "Completed shared item.",
+                    "Kind: \(updated.item.kind).",
+                    "Title: \(updated.item.title)."
+                ].joined(separator: " ")
+            )
+        }
+
+        return updated
     }
 
     func respondToAsk(
@@ -181,7 +196,21 @@ actor MessagesAPI {
         )
 
         _ = try await perform(request)
-        return try await fetchSnapshot(id: id)
+
+        let updated = try await fetchSnapshot(id: id)
+
+        Task {
+            try? await self.distillMemory(
+                sourceType: "feedback",
+                sourceID: id,
+                sourceText: [
+                    "Shared question: \(updated.item.title).",
+                    "Response: \(answer.rawValue)."
+                ].joined(separator: " ")
+            )
+        }
+
+        return updated
     }
 
     func updateTitle(
@@ -388,6 +417,29 @@ actor MessagesAPI {
                 confidence: confidence,
                 importance: importance,
                 metadata: metadata
+            )
+        )
+
+        _ = try await perform(request)
+    }
+
+    private func distillMemory(
+        sourceType: String,
+        sourceID: UUID,
+        sourceText: String
+    ) async throws {
+        var request = URLRequest(
+            url: baseURL.appending(path: "/functions/v1/memory-distill")
+        )
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            MemoryDistillTransportRequest(
+                householdID: snapshot.householdID,
+                sourceType: sourceType,
+                sourceID: sourceID,
+                sourceText: sourceText
             )
         )
 
@@ -622,6 +674,13 @@ private struct CreatedPlan: Decodable {
 
 private struct CreatedMemory: Decodable {
     let id: UUID
+}
+
+private struct MemoryDistillTransportRequest: Encodable {
+    let householdID: UUID
+    let sourceType: String
+    let sourceID: UUID
+    let sourceText: String
 }
 
 private struct MemoryIndexTransportRequest: Encodable {
