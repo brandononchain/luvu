@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 import LuvuCore
 
 struct MomentsView: View {
@@ -24,23 +25,7 @@ struct MomentsView: View {
 
                 Section("Your shared story") {
                     ForEach(moments) { moment in
-                        HStack(alignment: .top, spacing: 12) {
-                            if moment.kind == .photo {
-                                Image(systemName: "photo.fill")
-                                    .frame(width: 42, height: 42)
-                                    .background(LuvuTheme.dustyRose.opacity(0.2))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(moment.title ?? moment.kind.rawValue.capitalized)
-                                    .font(.headline)
-                                if let body = moment.body { Text(body) }
-                                Text(moment.happenedAt.formatted(date: .abbreviated, time: .omitted))
-                                    .font(.caption)
-                                    .foregroundStyle(LuvuTheme.textSecondary)
-                            }
-                        }
+                        MomentRow(moment: moment)
                     }
                 }
             }
@@ -96,7 +81,9 @@ struct MomentsView: View {
         guard
             let householdID = session.householdID,
             let userID = SupabaseProvider.client.auth.currentUser?.id,
-            let data = try? await item.loadTransferable(type: Data.self)
+            let sourceData = try? await item.loadTransferable(type: Data.self),
+            let image = UIImage(data: sourceData),
+            let jpeg = image.jpegData(compressionQuality: 0.86)
         else { return }
 
         uploadingPhoto = true
@@ -108,7 +95,7 @@ struct MomentsView: View {
         do {
             let path = try await repository.uploadMomentPhoto(
                 householdID: householdID,
-                data: data
+                data: jpeg
             )
 
             try await repository.createMoment(
@@ -122,5 +109,64 @@ struct MomentsView: View {
             )
             await load()
         } catch {}
+    }
+}
+
+private struct MomentRow: View {
+    let moment: Moment
+
+    @State private var signedURL: URL?
+    private let repository = SharedLifeRepository()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let signedURL {
+                AsyncImage(url: signedURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(height: 180)
+                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                    case .failure:
+                        photoPlaceholder
+                    case .empty:
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 120)
+                    @unknown default:
+                        photoPlaceholder
+                    }
+                }
+            } else if moment.kind == .photo {
+                photoPlaceholder
+            }
+
+            Text(moment.title ?? moment.kind.rawValue.capitalized)
+                .font(.headline)
+
+            if let body = moment.body {
+                Text(body)
+            }
+
+            Text(moment.happenedAt.formatted(date: .abbreviated, time: .omitted))
+                .font(.caption)
+                .foregroundStyle(LuvuTheme.textSecondary)
+        }
+        .padding(.vertical, 6)
+        .task(id: moment.assetPath) {
+            guard let path = moment.assetPath else { return }
+            signedURL = try? await repository.signedMomentURL(path: path)
+        }
+    }
+
+    private var photoPlaceholder: some View {
+        Image(systemName: "photo.fill")
+            .font(.system(size: 28))
+            .foregroundStyle(LuvuTheme.mauve)
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .background(LuvuTheme.dustyRose.opacity(0.16))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
