@@ -16,7 +16,7 @@ const schema = {
         type: "object",
         additionalProperties: false,
         properties: {
-          id: { type: "string" },
+          id: { type: ["string", "null"] },
           kind: { $ref: "#/$defs/kindField" },
           title: { $ref: "#/$defs/stringField" },
           assignee: { $ref: "#/$defs/assigneeField" },
@@ -204,7 +204,7 @@ Deno.serve(async (request) => {
 
     const parsed = JSON.parse(outputText);
     for (const proposal of parsed.proposals ?? []) {
-      if (!proposal.id) proposal.id = crypto.randomUUID();
+      proposal.id = crypto.randomUUID();
       proposal.sourceText = input.sourceText;
     }
 
