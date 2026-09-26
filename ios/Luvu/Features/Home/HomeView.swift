@@ -2,7 +2,7 @@ import SwiftUI
 import LuvuCore
 
 struct HomeView: View {
-    @EnvironmentObject private var store: HouseholdStore
+    @EnvironmentObject private var session: SessionStore
     @State private var captureText = ""
     @State private var selectedTab: Tab = .today
 
@@ -28,28 +28,57 @@ struct HomeView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
-            .background(LuvuTheme.cream)
+            .background(LuvuTheme.ivory)
             .toolbar(.hidden, for: .navigationBar)
+            .refreshable {
+                try? await session.refreshHousehold()
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { !session.proposals.isEmpty },
+                    set: { if !$0 { session.proposals = [] } }
+                )
+            ) {
+                ProposalReviewSheet()
+                    .environmentObject(session)
+                    .presentationDetents([.medium, .large])
+            }
         }
     }
 
     private var header: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text("luvu")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(LuvuTheme.muted)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.cocoa)
 
-                Text("You + \(store.partnerName)")
-                    .font(.system(size: 31, weight: .semibold, design: .rounded))
-                    .foregroundStyle(LuvuTheme.ink)
+                Text("You + \(session.partnerName)")
+                    .font(.system(size: 31, weight: .medium, design: .serif))
+                    .foregroundStyle(LuvuTheme.cocoa)
+
+                Text("Same team. Always.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(LuvuTheme.textSecondary)
             }
 
             Spacer()
 
-            Text("♡")
-                .font(.system(size: 26))
-                .foregroundStyle(LuvuTheme.ink)
+            Menu {
+                Button("Refresh") {
+                    Task { try? await session.refreshHousehold() }
+                }
+
+                Button("Sign out", role: .destructive) {
+                    Task { await session.signOut() }
+                }
+            } label: {
+                Image(systemName: "heart")
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .background(LuvuTheme.oat.opacity(0.55))
+                    .clipShape(Circle())
+            }
         }
         .padding(.top, 18)
     }
@@ -57,33 +86,53 @@ struct HomeView: View {
     private var capture: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What are we figuring out?")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(LuvuTheme.ink)
+                .font(.system(size: 22, weight: .medium, design: .serif))
+                .foregroundStyle(LuvuTheme.cocoa)
 
             HStack(spacing: 10) {
-                TextField("Add something for us…", text: $captureText)
+                TextField("Add something for us…", text: $captureText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 16))
+                    .lineLimit(1...3)
                     .padding(.horizontal, 16)
-                    .frame(height: 54)
-                    .background(LuvuTheme.paper)
+                    .padding(.vertical, 14)
+                    .background(.white.opacity(0.92))
                     .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18)
+                            .stroke(LuvuTheme.oat.opacity(0.65), lineWidth: 1)
+                    }
 
                 Button {
-                    let trimmed = captureText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    store.add(title: trimmed)
-                    captureText = ""
+                    let text = captureText
+                    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    Task {
+                        await session.extract(text)
+                        if session.errorMessage == nil {
+                            captureText = ""
+                        }
+                    }
                 } label: {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 17, weight: .bold))
-                        .frame(width: 54, height: 54)
-                        .background(LuvuTheme.ink)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                    Group {
+                        if session.isWorking {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 17, weight: .bold))
+                        }
+                    }
+                    .frame(width: 54, height: 54)
+                    .background(LuvuTheme.dustyRose)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
-                .accessibilityLabel("Add to us")
+                .disabled(session.isWorking)
+                .accessibilityLabel("Ask luvu")
             }
+
+            Text("luvu will show you what it understood before anything is added.")
+                .font(.system(size: 12))
+                .foregroundStyle(LuvuTheme.textSecondary)
         }
     }
 
@@ -94,10 +143,10 @@ struct HomeView: View {
                     selectedTab = tab
                 }
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(selectedTab == tab ? LuvuTheme.ink : LuvuTheme.muted)
+                .foregroundStyle(selectedTab == tab ? .white : LuvuTheme.cocoa)
                 .padding(.horizontal, 16)
                 .frame(height: 38)
-                .background(selectedTab == tab ? LuvuTheme.paper : .clear)
+                .background(selectedTab == tab ? LuvuTheme.cocoa : LuvuTheme.oat.opacity(0.42))
                 .clipShape(Capsule())
             }
         }
@@ -105,13 +154,25 @@ struct HomeView: View {
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Today")
-                .font(.system(size: 23, weight: .semibold, design: .rounded))
-                .foregroundStyle(LuvuTheme.ink)
+            HStack {
+                Text("Today")
+                    .font(.system(size: 24, weight: .medium, design: .serif))
+                    .foregroundStyle(LuvuTheme.cocoa)
 
-            ForEach(store.items.filter { $0.status != .completed }) { item in
-                SharedItemRow(item: item) {
-                    store.complete(item)
+                Spacer()
+
+                Text("\(openItems.count) open")
+                    .font(.system(size: 12))
+                    .foregroundStyle(LuvuTheme.textSecondary)
+            }
+
+            if openItems.isEmpty {
+                emptyState("Nothing waiting on you two.")
+            } else {
+                ForEach(openItems) { item in
+                    SharedItemRow(item: item) {
+                        Task { await session.complete(item) }
+                    }
                 }
             }
         }
@@ -120,14 +181,34 @@ struct HomeView: View {
     private var plansSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Plans")
-                .font(.system(size: 23, weight: .semibold, design: .rounded))
-                .foregroundStyle(LuvuTheme.ink)
+                .font(.system(size: 24, weight: .medium, design: .serif))
+                .foregroundStyle(LuvuTheme.cocoa)
 
-            ForEach(store.items.filter { $0.kind == .plan }) { item in
-                SharedItemRow(item: item) {
-                    store.complete(item)
+            let plans = session.items.filter { $0.kind == .plan && $0.status != .completed }
+
+            if plans.isEmpty {
+                emptyState("Your shared plans will live here.")
+            } else {
+                ForEach(plans) { item in
+                    SharedItemRow(item: item) {
+                        Task { await session.complete(item) }
+                    }
                 }
             }
         }
+    }
+
+    private var openItems: [SharedItem] {
+        session.items.filter { $0.status != .completed && $0.status != .archived }
+    }
+
+    private func emptyState(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 14))
+            .foregroundStyle(LuvuTheme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(LuvuTheme.oat.opacity(0.32))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 }
