@@ -74,6 +74,46 @@ Deno.serve(async (request) => {
       );
     }
 
+    const { data: existingMemories, error: existingError } =
+      await supabase
+        .from("shared_memories")
+        .select("*")
+        .eq("household_id", candidate.household_id)
+        .eq("kind", candidate.kind)
+        .eq("state", "active")
+        .ilike("key", candidate.key)
+        .limit(1);
+
+    if (existingError) {
+      console.error(existingError);
+      return Response.json(
+        { error: "memory_conflict_lookup_failed" },
+        { status: 500 }
+      );
+    }
+
+    const existing = existingMemories?.[0] ?? null;
+
+    if (
+      existing
+      && String(existing.value).trim().toLowerCase()
+        === String(candidate.value).trim().toLowerCase()
+    ) {
+      await supabase
+        .from("memory_candidates")
+        .update({
+          status: "accepted",
+          resolved_at: new Date().toISOString()
+        })
+        .eq("id", input.candidateID);
+
+      return Response.json({
+        accepted: true,
+        memory: existing,
+        deduplicated: true
+      });
+    }
+
     const { data: memory, error: memoryError } = await supabase
       .from("shared_memories")
       .insert({
@@ -120,6 +160,38 @@ Deno.serve(async (request) => {
         }
       }
     );
+
+    if (existing && existing.id !== memory.id) {
+      const { error: conflictError } = await supabase
+        .from("memory_conflicts")
+        .insert({
+          household_id: candidate.household_id,
+          existing_memory_id: existing.id,
+          candidate_id: candidate.id,
+          proposed_kind: candidate.kind,
+          proposed_key: candidate.key,
+          proposed_value: candidate.value,
+          status: "replace_existing",
+          resolved_by: userData.user.id,
+          resolved_at: new Date().toISOString()
+        });
+
+      if (conflictError) {
+        console.error("Memory conflict audit failed", conflictError);
+      }
+
+      const { error: supersedeError } = await supabase.rpc(
+        "supersede_memory",
+        {
+          old_memory: existing.id,
+          new_memory: memory.id
+        }
+      );
+
+      if (supersedeError) {
+        console.error("Memory supersession failed", supersedeError);
+      }
+    }
 
     await supabase
       .from("memory_candidates")
