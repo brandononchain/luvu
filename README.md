@@ -1,72 +1,117 @@
 # luvu ♡
 
-**less managing. more us.**
+> **less managing. more us.**
 
-luvu is a shared-life coordination layer for couples and partners. It turns everyday conversation into structured tasks, plans, events, reminders, decisions, and shared context — without making the relationship feel like project management.
+**luvu** is an iMessage-first shared-life app for couples. It turns the conversations you already have into shared plans, tasks, moments, reminders, and memories — without making your relationship feel like project management.
 
-## Product thesis
+### A softer way to share life together.
 
-Most couples already coordinate in Messages. The problem is that commitments, plans, dates, errands, and decisions disappear inside conversation history.
+Same conversations. A deeper us.
 
-luvu converts intentional inputs into durable shared state:
+---
+
+## Product
+
+Couples coordinate constantly in Messages:
+
+- “Can you pick Ava up at 4?”
+- “We need groceries after.”
+- “Let’s book the Miami hotel tonight.”
+- “Remind me about Mom on Sunday.”
+
+luvu converts intentional capture into durable shared state:
 
 - **Do** — tasks and chores
-- **Be** — places to be, appointments, and time-sensitive commitments
-- **Plan** — trips, events, projects, and multi-step goals
-- **Remember** — durable shared context
-- **Ask** — open loops waiting on a partner
+- **Be** — appointments, pickups, reservations, places to be
+- **Plan** — trips, events, goals, and multi-step outcomes
+- **Remember** — useful shared context
+- **Ask** — open loops waiting on the other person
 
-The iMessage experience is the lightweight interaction layer. The companion iOS app is the complete shared-life view.
+The Messages extension is the fastest capture surface. The companion iOS app is the complete shared-life view.
 
-## V0.1
+## Brand
 
-- Pair two partners into one private household
-- iMessage app extension
-- Natural-language capture
-- AI extraction into structured shared objects
-- Shared Today view
-- Assign to me / you / together
-- Due dates and times
-- Complete, edit, snooze, and confirm
-- Shared plan cards
-- Push reminders
-- Calendar-ready event model
-- Confidence-aware ambiguity confirmation
+**Positioning**  
+iMessage-first shared life for couples.
+
+**Primary line**  
+A softer way to share life together.
+
+**Tagline**  
+less managing. more us.
+
+**Tone**  
+Warm. Calm. Intimate. Reassuring. Modern.
+
+### Theme
+
+| Token | Hex | Role |
+| --- | --- | --- |
+| Ivory | `#FCF9F4` | primary background |
+| Oat | `#EADFD4` | secondary surface |
+| Dusty Rose | `#DDA7A3` | warm action/accent |
+| Mauve | `#B7908F` | secondary romantic accent |
+| Sage | `#A7B29B` | calm/supportive state |
+| Cocoa | `#5C3E3A` | primary text + CTA |
+
+Typography direction: **Inter** for UI and **Fraunces** for editorial moments.
 
 ## Architecture
 
 ```
 Messages Extension ─┐
-                    ├── LuvuCore ── API ── Postgres
+                    ├── LuvuCore ── Supabase
 Companion iOS App ──┘              │
-                                   ├── Realtime sync
-                                   ├── AI extraction worker
+                                   ├── Auth + pairing
+                                   ├── Postgres + RLS
+                                   ├── Realtime
+                                   ├── AI extraction edge function
                                    └── Notifications
 ```
 
-The Messages extension does **not** assume arbitrary access to native iMessage history. luvu uses explicit user handoff/capture and luvu-authored interactive messages.
+The Messages extension does **not** assume arbitrary access to native iMessage history. luvu uses explicit capture and luvu-authored interactive messages.
+
+## Product rule
+
+AI creates a **proposal**, never a hidden commitment.
+
+```
+message → extract → structured proposal → human confirms → shared state
+```
+
+Material ambiguity must be surfaced before creation.
 
 ## Repository
 
 ```
-docs/                  Product, UX, architecture
+docs/                  Product, UX, architecture, milestones
 ios/
-  LuvuCore/            Shared Swift domain + parsing contracts
+  Luvu/                 Companion SwiftUI app
+  LuvuMessages/         Messages extension
+  LuvuCore/             Shared domain package
 supabase/
-  migrations/          Initial relational schema
+  migrations/           Postgres schema + RLS
+  functions/            Edge functions
 ```
 
-## Design principles
+## Milestones
 
-1. **Warm, not childish** — ivory, blush, peach, lavender, sage, butter.
-2. **Shared, not managerial** — no Jira language, no kanban-by-default.
-3. **AI should disappear** — luvu behaves like shared understanding, not a chatbot.
-4. **Confirm ambiguity** — never silently invent dates, people, or commitments.
-5. **Fast enough for Messages** — capture and update in a few taps.
-6. **Private by design** — relationship context is sensitive product data.
+- ✅ **M0** — Product foundation
+- ✅ **M1** — Native shell + Messages extension scaffold
+- 🚧 **M2** — Auth, partner pairing, persistence, realtime, AI proposals
 
-## Status
+## M2 definition of done
 
-**M0 — Product foundation: in progress**
+- authenticated user session
+- one private paired household
+- invite creation + acceptance
+- household-scoped RLS
+- persistent shared items
+- realtime subscription contract
+- AI text → structured proposal endpoint
+- proposal confirmation before canonical write
+- no secrets embedded in the iOS bundle
 
-Next milestone: Xcode workspace, iOS shell, Messages extension target, authentication/pairing, and local mock state.
+---
+
+Built around one idea: **shared life, beautifully organized.**
