@@ -26,6 +26,16 @@ struct AuthView: View {
                 }
 
                 VStack(spacing: 12) {
+                    AppleSignInView()
+
+                    HStack {
+                        Rectangle().fill(LuvuTheme.oat).frame(height: 1)
+                        Text("or")
+                            .font(.caption)
+                            .foregroundStyle(LuvuTheme.textSecondary)
+                        Rectangle().fill(LuvuTheme.oat).frame(height: 1)
+                    }
+
                     TextField("Email", text: $email)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
