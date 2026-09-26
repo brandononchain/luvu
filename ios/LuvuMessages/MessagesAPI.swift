@@ -23,7 +23,10 @@ actor MessagesAPI {
 
     // MARK: - Capture
 
-    func agent(text: String) async throws -> LuvuAgentTurn {
+    func agent(
+        text: String,
+        threadID: UUID?
+    ) async throws -> LuvuAgentTurn {
         var request = URLRequest(
             url: baseURL.appending(path: "/functions/v1/luvu-agent")
         )
@@ -34,7 +37,8 @@ actor MessagesAPI {
             AgentTransportRequest(
                 householdID: snapshot.householdID,
                 message: text,
-                timeZone: TimeZone.current.identifier
+                timeZone: TimeZone.current.identifier,
+                threadID: threadID
             )
         )
 
@@ -592,6 +596,7 @@ private struct AgentTransportRequest: Encodable {
     let householdID: UUID
     let message: String
     let timeZone: String
+    let threadID: UUID?
 }
 
 private struct ExtractionTransportRequest: Encodable {
