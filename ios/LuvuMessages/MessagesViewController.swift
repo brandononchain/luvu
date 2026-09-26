@@ -9,9 +9,15 @@ final class MessagesViewController: MSMessagesAppViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        let root = MessagesRootView { [weak self] title in
-            self?.sendSharedItem(title: title)
-        }
+        let root = MessagesRootView(
+            onSendCard: { [weak self] id, title in
+                self?.sendSharedItem(id: id, title: title)
+            },
+            onOpenApp: { [weak self] in
+                guard let self, let url = URL(string: "luvu://capture") else { return }
+                self.extensionContext?.open(url)
+            }
+        )
 
         let host = UIHostingController(rootView: root)
         addChild(host)
@@ -29,7 +35,26 @@ final class MessagesViewController: MSMessagesAppViewController {
         self.host = host
     }
 
-    private func sendSharedItem(title: String) {
+    override func didTransition(to presentationStyle: MSMessagesAppPresentationStyle) {
+        super.didTransition(to: presentationStyle)
+        if presentationStyle == .compact {
+            requestPresentationStyle(.expanded)
+        }
+    }
+
+    override func didSelect(
+        _ message: MSMessage,
+        conversation: MSConversation
+    ) {
+        guard
+            let url = message.url,
+            let link = LuvuDeepLink(url: url)
+        else { return }
+
+        extensionContext?.open(link.url)
+    }
+
+    private func sendSharedItem(id: UUID, title: String) {
         guard let conversation = activeConversation else { return }
 
         let layout = MSMessageTemplateLayout()
@@ -38,6 +63,7 @@ final class MessagesViewController: MSMessagesAppViewController {
 
         let message = MSMessage(session: MSSession())
         message.layout = layout
+        message.url = LuvuDeepLink.sharedItem(id).url
 
         conversation.insert(message)
     }
