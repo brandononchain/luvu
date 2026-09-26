@@ -205,6 +205,33 @@ final class SessionStore: ObservableObject {
                 .value
 
             replace(created.domain(currentUserID: userID))
+
+            if kind == .plan {
+                let plan = Plan(
+                    householdID: householdID,
+                    title: title,
+                    notes: proposal.sourceText,
+                    startsAt: proposal.startsAt.value ?? proposal.dueAt.value,
+                    locationName: proposal.locationName.value,
+                    createdBy: userID
+                )
+                try await supabase.from("plans").insert(plan).execute()
+            }
+
+            if kind == .remember {
+                let memory = SharedMemory(
+                    householdID: householdID,
+                    kind: .fact,
+                    key: title,
+                    value: proposal.sourceText,
+                    visibility: .shared,
+                    sourceLabel: "Captured and confirmed in luvu",
+                    confidence: proposal.title.confidence,
+                    createdBy: userID
+                )
+                try await supabase.from("shared_memories").insert(memory).execute()
+            }
+
             proposals.removeAll { $0.id == proposal.id }
         }
     }
