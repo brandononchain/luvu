@@ -55,10 +55,10 @@ actor SuggestionService {
             _ = try await supabase
                 .rpc(
                     "apply_memory_feedback_batch",
-                    params: [
-                        "target_memories": memoryDocumentIDs,
-                        "useful": accepted
-                    ]
+                    params: MemoryFeedbackParams(
+                        targetMemories: memoryDocumentIDs,
+                        useful: accepted
+                    )
                 )
                 .execute()
         }
@@ -80,5 +80,15 @@ private struct SuggestionFeedbackRecord: Encodable {
         case suggestionFingerprint = "suggestion_fingerprint"
         case status
         case memoryDocumentIDs = "memory_document_ids"
+    }
+}
+
+private struct MemoryFeedbackParams: Encodable {
+    let targetMemories: [UUID]
+    let useful: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case targetMemories = "target_memories"
+        case useful
     }
 }
