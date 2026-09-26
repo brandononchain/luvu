@@ -640,7 +640,7 @@ private struct TranscriptPlanItem: Decodable {
     }
 }
 
-enum AskAnswer: String, Sendable {
+enum AskAnswer: String, Equatable, Sendable {
     case yes = "Yes"
     case no = "No"
     case later = "Later"
