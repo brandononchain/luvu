@@ -17,7 +17,7 @@ struct RootView: View {
                 PairingView()
 
             case .ready:
-                HomeView()
+                SharedLifeTabView()
             }
         }
         .background(LuvuTheme.ivory.ignoresSafeArea())
