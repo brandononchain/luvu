@@ -23,6 +23,7 @@ final class MessagesModel: ObservableObject {
 
     let editingItemID: UUID?
     private var api: MessagesAPI?
+    private var agentThreadID: UUID?
 
     init(
         initialText: String = "",
@@ -82,7 +83,11 @@ final class MessagesModel: ObservableObject {
                 state = .review(proposals)
 
             case .ask:
-                let turn = try await api.agent(text: clean)
+                let turn = try await api.agent(
+                    text: clean,
+                    threadID: agentThreadID
+                )
+                agentThreadID = turn.threadID
                 state = .agent(turn)
             }
 
