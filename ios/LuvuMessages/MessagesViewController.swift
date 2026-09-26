@@ -4,24 +4,53 @@ import SwiftUI
 import LuvuCore
 
 final class MessagesViewController: MSMessagesAppViewController {
-    private var host: UIHostingController<MessagesRootView>?
+    private var host: UIHostingController<AnyView>?
+
+    override var messageTintColor: UIColor? {
+        UIColor(
+            red: 252.0 / 255.0,
+            green: 249.0 / 255.0,
+            blue: 244.0 / 255.0,
+            alpha: 1
+        )
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = .clear
+        installHost()
+        render(conversation: activeConversation)
+    }
 
-        let root = MessagesRootView(
-            onSendCard: { [weak self] id, title in
-                self?.sendSharedItem(id: id, title: title)
-            },
-            onOpenApp: { [weak self] in
-                guard let self, let url = URL(string: "luvu://capture") else { return }
-                self.extensionContext?.open(url)
-            }
+    override func willBecomeActive(with conversation: MSConversation) {
+        super.willBecomeActive(with: conversation)
+        render(conversation: conversation)
+    }
+
+    override func didTransition(
+        to presentationStyle: MSMessagesAppPresentationStyle
+    ) {
+        super.didTransition(to: presentationStyle)
+        render(conversation: activeConversation)
+    }
+
+    override func contentSizeThatFits(_ size: CGSize) -> CGSize {
+        guard presentationStyle == .transcript else {
+            return super.contentSizeThatFits(size)
+        }
+
+        return CGSize(
+            width: min(size.width, 320),
+            height: min(size.height, 172)
         )
+    }
 
-        let host = UIHostingController(rootView: root)
-        addChild(host)
+    private func installHost() {
+        let host = UIHostingController(rootView: AnyView(EmptyView()))
+        host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
+
+        addChild(host)
         view.addSubview(host.view)
 
         NSLayoutConstraint.activate([
@@ -35,36 +64,138 @@ final class MessagesViewController: MSMessagesAppViewController {
         self.host = host
     }
 
-    override func didTransition(to presentationStyle: MSMessagesAppPresentationStyle) {
-        super.didTransition(to: presentationStyle)
-        if presentationStyle == .compact {
-            requestPresentationStyle(.expanded)
+    private func render(conversation: MSConversation?) {
+        guard let host else { return }
+
+        switch presentationStyle {
+        case .compact:
+            host.rootView = AnyView(
+                MessagesCompactView { [weak self] in
+                    self?.requestPresentationStyle(.expanded)
+                }
+            )
+
+        case .expanded:
+            host.rootView = AnyView(
+                MessagesRootView(
+                    onSendCard: { [weak self] id, title in
+                        self?.insertLiveSharedItem(id: id, title: title)
+                    },
+                    onOpenApp: { [weak self] in
+                        self?.openMainApp(LuvuDeepLink.capture(nil).url)
+                    }
+                )
+            )
+
+        case .transcript:
+            host.rootView = transcriptRoot(conversation: conversation)
+
+        @unknown default:
+            host.rootView = AnyView(EmptyView())
         }
     }
 
-    override func didSelect(
-        _ message: MSMessage,
-        conversation: MSConversation
-    ) {
+    private func transcriptRoot(conversation: MSConversation?) -> AnyView {
         guard
+            let message = conversation?.selectedMessage,
             let url = message.url,
             let link = LuvuDeepLink(url: url)
-        else { return }
+        else {
+            return AnyView(
+                TranscriptFallbackView(
+                    title: "Shared with luvu",
+                    onOpen: { [weak self] in
+                        self?.openMainApp(LuvuDeepLink.capture(nil).url)
+                    }
+                )
+            )
+        }
 
-        extensionContext?.open(link.url)
+        switch link {
+        case .sharedItem(let id):
+            let fallbackTitle = message.summaryText ?? "Shared with luvu"
+            return AnyView(
+                TranscriptBubbleView(
+                    itemID: id,
+                    fallbackTitle: fallbackTitle,
+                    onOpen: { [weak self] in
+                        self?.openMainApp(link.url)
+                    }
+                )
+            )
+
+        case .plan, .capture:
+            return AnyView(
+                TranscriptFallbackView(
+                    title: message.summaryText ?? "Shared with luvu",
+                    onOpen: { [weak self] in
+                        self?.openMainApp(link.url)
+                    }
+                )
+            )
+        }
     }
 
-    private func sendSharedItem(id: UUID, title: String) {
+    private func insertLiveSharedItem(id: UUID, title: String) {
         guard let conversation = activeConversation else { return }
 
-        let layout = MSMessageTemplateLayout()
-        layout.caption = title
-        layout.subcaption = "Added to us ♡"
+        let fallback = MSMessageTemplateLayout()
+        fallback.caption = title
+        fallback.subcaption = "luvu · shared with us"
+
+        let liveLayout = MSMessageLiveLayout(
+            alternateLayout: fallback
+        )
 
         let message = MSMessage(session: MSSession())
-        message.layout = layout
+        message.layout = liveLayout
         message.url = LuvuDeepLink.sharedItem(id).url
+        message.summaryText = title
 
-        conversation.insert(message)
+        conversation.insert(message) { error in
+            #if DEBUG
+            if let error {
+                print("luvu live message insertion failed: \(error.localizedDescription)")
+            }
+            #endif
+        }
+    }
+
+    private func openMainApp(_ url: URL) {
+        extensionContext?.open(url)
+    }
+}
+
+private struct TranscriptFallbackView: View {
+    let title: String
+    let onOpen: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("luvu")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                Spacer()
+                Text("♡")
+                    .foregroundStyle(
+                        Color(red: 0.867, green: 0.655, blue: 0.639)
+                    )
+            }
+
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .lineLimit(2)
+
+            Button("Open in luvu", action: onOpen)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(
+                    Color(red: 0.361, green: 0.243, blue: 0.227)
+                )
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            Color(red: 0.988, green: 0.976, blue: 0.957)
+        )
     }
 }
