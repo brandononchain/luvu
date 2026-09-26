@@ -23,6 +23,7 @@ final class SessionStore: ObservableObject {
     @Published var sharedLifeRevision = 0
 
     private let supabase = SupabaseProvider.client
+    private let memoryEngine = MemoryEngineService()
     private var itemRealtimeTask: Task<Void, Never>?
     private var memberRealtimeTask: Task<Void, Never>?
     private var sharedLifeRealtimeTask: Task<Void, Never>?
@@ -223,6 +224,8 @@ final class SessionStore: ObservableObject {
                     .insert(plan)
                     .execute()
 
+                try? await memoryEngine.indexPlan(plan)
+
                 try await supabase
                     .from("shared_items")
                     .update(
@@ -245,7 +248,15 @@ final class SessionStore: ObservableObject {
                     confidence: proposal.title.confidence,
                     createdBy: userID
                 )
-                try await supabase.from("shared_memories").insert(memory).execute()
+                let savedMemory: SharedMemory = try await supabase
+                    .from("shared_memories")
+                    .insert(memory)
+                    .select()
+                    .single()
+                    .execute()
+                    .value
+
+                try? await memoryEngine.indexExplicitMemory(savedMemory)
             }
 
             proposals.removeAll { $0.id == proposal.id }
