@@ -14,10 +14,15 @@ final class MessagesModel: ObservableObject {
     @Published var state: State = .ready
     @Published var text: String
 
+    let editingItemID: UUID?
     private var api: MessagesAPI?
 
-    init(initialText: String = "") {
+    init(
+        initialText: String = "",
+        editingItemID: UUID? = nil
+    ) {
         text = initialText
+        self.editingItemID = editingItemID
 
         do {
             guard let snapshot = try SharedSessionBridge.read() else {
@@ -38,19 +43,37 @@ final class MessagesModel: ObservableObject {
         }
     }
 
-    func capture() async {
+    /// Returns true when this submission was an in-place edit.
+    @discardableResult
+    func submit() async -> Bool {
         let clean = text.trimmingCharacters(
             in: .whitespacesAndNewlines
         )
-        guard !clean.isEmpty, let api else { return }
+        guard !clean.isEmpty, let api else { return false }
 
         state = .loading
+
+        if let editingItemID {
+            do {
+                _ = try await api.updateTitle(
+                    id: editingItemID,
+                    title: clean
+                )
+                state = .ready
+                return true
+            } catch {
+                state = .error(error.localizedDescription)
+                return false
+            }
+        }
 
         do {
             let proposals = try await api.extract(text: clean)
             state = .review(proposals)
+            return false
         } catch {
             state = .error(error.localizedDescription)
+            return false
         }
     }
 
