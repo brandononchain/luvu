@@ -58,6 +58,39 @@ struct MessagesRootView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if model.editingItemID == nil {
+                HStack(spacing: 8) {
+                    ForEach(MessagesModel.Mode.allCases, id: \.self) { mode in
+                        Button(mode.rawValue) {
+                            model.mode = mode
+                            model.reset()
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(
+                            model.mode == mode
+                                ? .white
+                                : Color(
+                                    red: 0.36,
+                                    green: 0.24,
+                                    blue: 0.23
+                                )
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(
+                            model.mode == mode
+                                ? Color(
+                                    red: 0.36,
+                                    green: 0.24,
+                                    blue: 0.23
+                                )
+                                : Color.white.opacity(0.78)
+                        )
+                        .clipShape(Capsule())
+                    }
+                }
+            }
+
             switch model.state {
             case .signedOut:
                 signedOut
@@ -80,6 +113,9 @@ struct MessagesRootView: View {
 
             case .review(let proposals):
                 review(proposals)
+
+            case .agent(let turn):
+                agentResult(turn)
 
             case .error(let message):
                 VStack(alignment: .leading, spacing: 12) {
@@ -125,7 +161,11 @@ struct MessagesRootView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
                 model.editingItemID == nil
-                    ? "What are we figuring out?"
+                    ? (
+                        model.mode == .ask
+                            ? "Ask luvu"
+                            : "What are we figuring out?"
+                    )
                     : "Make a quick change"
             )
                 .font(
@@ -138,7 +178,9 @@ struct MessagesRootView: View {
 
             HStack(spacing: 10) {
                 TextField(
-                    "Add something for us…",
+                    model.mode == .ask
+                        ? "Ask about your shared life…"
+                        : "Add something for us…",
                     text: $model.text,
                     axis: .vertical
                 )
@@ -196,12 +238,110 @@ struct MessagesRootView: View {
 
             Text(
                 model.editingItemID == nil
-                    ? "You review what luvu understood before anything is added."
+                    ? (
+                        model.mode == .ask
+                            ? "luvu can use approved memory and current plans, but it still asks before adding anything."
+                            : "You review what luvu understood before anything is added."
+                    )
                     : "This updates the existing luvu bubble — it won’t create a duplicate."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+    }
+
+    private func agentResult(
+        _ turn: LuvuAgentTurn
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(turn.reply)
+                    .font(.system(size: 16))
+                    .foregroundStyle(
+                        Color(
+                            red: 0.36,
+                            green: 0.24,
+                            blue: 0.23
+                        )
+                    )
+
+                if let clarification = turn.clarificationQuestion,
+                   !clarification.isEmpty {
+                    Text(clarification)
+                        .font(
+                            .system(
+                                size: 19,
+                                weight: .medium,
+                                design: .serif
+                            )
+                        )
+                }
+
+                ForEach(
+                    Array(turn.proposedActions.enumerated()),
+                    id: \.offset
+                ) { _, action in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(action.kind.rawValue.capitalized)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            Spacer()
+
+                            Text("\(Int(action.confidence * 100))%")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Text(action.title)
+                            .font(.headline)
+
+                        if !action.reason.isEmpty {
+                            Text(action.reason)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Button("Add to us") {
+                            Task {
+                                if let item = await model.confirm(action) {
+                                    UINotificationFeedbackGenerator()
+                                        .notificationOccurred(.success)
+                                    onSendCard(
+                                        item.id,
+                                        item.title
+                                    )
+                                }
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(
+                            Color(
+                                red: 0.36,
+                                green: 0.24,
+                                blue: 0.23
+                            )
+                        )
+                    }
+                    .padding(12)
+                    .background(.white)
+                    .clipShape(
+                        RoundedRectangle(
+                            cornerRadius: 16,
+                            style: .continuous
+                        )
+                    )
+                }
+
+                Button("Ask something else") {
+                    model.reset()
+                    model.mode = .ask
+                }
+                .frame(minHeight: 44)
+            }
+        }
+        .frame(maxHeight: 320)
     }
 
     private func review(
