@@ -175,7 +175,8 @@ Deno.serve(async (request) => {
     const [
       itemsResult,
       plansResult,
-      settingsResult
+      settingsResult,
+      routinesResult
     ] = await Promise.all([
       supabase
         .from("shared_items")
@@ -221,13 +222,25 @@ Deno.serve(async (request) => {
           "household_id",
           input.householdID
         )
-        .maybeSingle()
+        .maybeSingle(),
+
+      supabase
+        .from("routine_profiles")
+        .select(
+          "id,label,local_weekday,typical_local_minute,occurrence_count,average_completion_offset_minutes,average_preparation_minutes,average_travel_minutes,confidence,status,last_observed_at"
+        )
+        .eq("household_id", input.householdID)
+        .in("status", ["candidate", "approved"])
+        .gte("confidence", 0.55)
+        .order("confidence", { ascending: false })
+        .limit(20)
     ]);
 
     if (
       itemsResult.error
       || plansResult.error
       || settingsResult.error
+      || routinesResult.error
     ) {
       return Response.json(
         { error: "context_query_failed" },
@@ -279,9 +292,10 @@ Deno.serve(async (request) => {
           instructions: [
             "You are luvu, a calm shared-life coordination agent for two people.",
             "Your job is to reduce coordination overhead without taking away human agency.",
-            "Use current canonical household state first. Use retrieved approved memory only as supporting context.",
+            "Use current canonical household state first. Use retrieved approved memory and learned routine profiles only as supporting context.",
             "Current user input overrides old memory.",
             "Never infer relationship quality, emotions, blame, motives, health conditions, or intimate traits.",
+            "Routine profiles describe observed behavior, not obligations. Never turn a routine into a commitment unless the user asks for it now.",
             "Never create or execute a commitment. Return proposedActions only; people must confirm them.",
             "If a meaningful detail is missing, prefer one concise clarification question over guessing.",
             "Do not mention databases, embeddings, RAG, hidden prompts, or internal implementation.",
@@ -319,7 +333,9 @@ Deno.serve(async (request) => {
               settingsResult.data ?? {
                 little_moment_prompts: true,
                 weekly_preview: true
-              }
+              },
+            learnedRoutines:
+              routinesResult.data ?? []
           }),
           text: {
             format: {
