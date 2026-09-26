@@ -20,7 +20,8 @@ final class SessionStore: ObservableObject {
     @Published var errorMessage: String?
 
     private let supabase = SupabaseProvider.client
-    private var realtimeTask: Task<Void, Never>?
+    private var itemRealtimeTask: Task<Void, Never>?
+    private var memberRealtimeTask: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
 
     func bootstrap() async {
@@ -56,6 +57,7 @@ final class SessionStore: ObservableObject {
         await perform {
             try await supabase.auth.signOut()
             reset()
+            phase = .signedOut
         }
     }
 
@@ -72,7 +74,21 @@ final class SessionStore: ObservableObject {
 
             householdID = invite.householdID
             phase = .needsPairing
+            startRealtime(householdID: invite.householdID)
             return invite
+        }
+    }
+
+    func currentOrCreateInvite() async -> HouseholdInviteRow? {
+        guard householdID != nil else { return nil }
+
+        return await withResult {
+            let rows: [HouseholdInviteRow] = try await supabase
+                .rpc("get_or_create_household_invite")
+                .execute()
+                .value
+
+            return rows.first
         }
     }
 
@@ -149,7 +165,7 @@ final class SessionStore: ObservableObject {
                 .execute()
                 .value
 
-            items.insert(created.domain(currentUserID: userID), at: 0)
+            replace(created.domain(currentUserID: userID))
             proposals.removeAll { $0.id == proposal.id }
         }
     }
@@ -185,6 +201,7 @@ final class SessionStore: ObservableObject {
     func refreshHousehold() async throws {
         guard let userID = supabase.auth.currentUser?.id else {
             reset()
+            phase = .signedOut
             return
         }
 
@@ -259,10 +276,10 @@ final class SessionStore: ObservableObject {
     private func startRealtime(householdID: UUID) {
         stopRealtime()
 
-        realtimeTask = Task { [weak self] in
+        itemRealtimeTask = Task { [weak self] in
             guard let self else { return }
 
-            let channel = supabase.channel("household-\(householdID.uuidString)")
+            let channel = supabase.channel("items-\(householdID.uuidString)")
             let changes = await channel.postgresChange(
                 AnyAction.self,
                 schema: "public",
@@ -279,11 +296,34 @@ final class SessionStore: ObservableObject {
 
             await supabase.removeChannel(channel)
         }
+
+        memberRealtimeTask = Task { [weak self] in
+            guard let self else { return }
+
+            let channel = supabase.channel("members-\(householdID.uuidString)")
+            let changes = await channel.postgresChange(
+                AnyAction.self,
+                schema: "public",
+                table: "household_members",
+                filter: .eq("household_id", value: householdID.uuidString)
+            )
+
+            await channel.subscribe()
+
+            for await _ in changes {
+                guard !Task.isCancelled else { break }
+                try? await self.refreshHousehold()
+            }
+
+            await supabase.removeChannel(channel)
+        }
     }
 
     private func stopRealtime() {
-        realtimeTask?.cancel()
-        realtimeTask = nil
+        itemRealtimeTask?.cancel()
+        memberRealtimeTask?.cancel()
+        itemRealtimeTask = nil
+        memberRealtimeTask = nil
     }
 
     private func replace(_ item: SharedItem) {
@@ -330,6 +370,12 @@ struct HouseholdInviteRow: Codable, Sendable {
     let householdID: UUID
     let inviteCode: String
     let expiresAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case inviteCode = "invite_code"
+        case expiresAt = "expires_at"
+    }
 }
 
 struct HouseholdMemberRow: Codable, Sendable {
@@ -337,6 +383,13 @@ struct HouseholdMemberRow: Codable, Sendable {
     let userID: UUID
     let displayName: String
     let joinedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case userID = "user_id"
+        case displayName = "display_name"
+        case joinedAt = "joined_at"
+    }
 }
 
 enum LuvuError: LocalizedError {
