@@ -8,13 +8,13 @@ struct TranscriptBubbleView: View {
     @State private var draftTitle = ""
 
     let fallbackTitle: String
-    let onOpen: () -> Void
+    let onOpen: (UUID?) -> Void
     let onExpandEdit: (String) -> Void
 
     init(
         itemID: UUID,
         fallbackTitle: String,
-        onOpen: @escaping () -> Void,
+        onOpen: @escaping (UUID?) -> Void,
         onExpandEdit: @escaping (String) -> Void
     ) {
         _model = StateObject(
@@ -131,8 +131,10 @@ struct TranscriptBubbleView: View {
 
                 Spacer()
 
-                Button("Open", action: onOpen)
-                    .bubbleSecondaryButton()
+                Button("Open") {
+                    onOpen(item.planID)
+                }
+                .bubbleSecondaryButton()
             }
         } else {
             HStack(spacing: 7) {
@@ -192,8 +194,10 @@ struct TranscriptBubbleView: View {
                     }
                     .bubbleSecondaryButton()
 
-                    Button("Open plan", action: onOpen)
-                        .bubblePrimaryButton()
+                    Button("Open plan") {
+                        onOpen(snapshot.item.planID)
+                    }
+                    .bubblePrimaryButton()
                 }
             }
         } else {
@@ -203,8 +207,10 @@ struct TranscriptBubbleView: View {
                 }
                 .bubbleSecondaryButton()
 
-                Button("Open plan", action: onOpen)
-                    .bubblePrimaryButton()
+                Button("Open plan") {
+                    onOpen(snapshot.item.planID)
+                }
+                .bubblePrimaryButton()
             }
         }
     }
@@ -217,8 +223,10 @@ struct TranscriptBubbleView: View {
 
             Spacer()
 
-            Button("Open", action: onOpen)
-                .bubbleSecondaryButton()
+            Button("Open") {
+                onOpen(item.planID)
+            }
+            .bubbleSecondaryButton()
         }
     }
 
@@ -255,8 +263,10 @@ struct TranscriptBubbleView: View {
             .bubbleIconButton()
             .accessibilityLabel("Edit")
 
-            Button("Open", action: onOpen)
-                .bubbleSecondaryButton()
+            Button("Open") {
+                onOpen(snapshot.item.planID)
+            }
+            .bubbleSecondaryButton()
         }
     }
 
@@ -379,7 +389,9 @@ struct TranscriptBubbleView: View {
                 .foregroundStyle(LuvuBubbleTheme.cocoa)
                 .lineLimit(2)
 
-            Button("Open in luvu", action: onOpen)
+            Button("Open in luvu") {
+                onOpen(nil)
+            }
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(LuvuBubbleTheme.cocoa)
         }
