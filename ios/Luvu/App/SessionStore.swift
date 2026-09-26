@@ -217,7 +217,21 @@ final class SessionStore: ObservableObject {
                     locationName: proposal.locationName.value,
                     createdBy: userID
                 )
-                try await supabase.from("plans").insert(plan).execute()
+
+                try await supabase
+                    .from("plans")
+                    .insert(plan)
+                    .execute()
+
+                try await supabase
+                    .from("shared_items")
+                    .update(
+                        SharedItemPlanLinkPatch(
+                            planID: plan.id
+                        )
+                    )
+                    .eq("id", value: created.id.uuidString)
+                    .execute()
             }
 
             if kind == .remember {
@@ -626,6 +640,14 @@ struct HouseholdMemberRow: Codable, Sendable {
         case userID = "user_id"
         case displayName = "display_name"
         case joinedAt = "joined_at"
+    }
+}
+
+private struct SharedItemPlanLinkPatch: Encodable {
+    let planID: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case planID = "plan_id"
     }
 }
 
