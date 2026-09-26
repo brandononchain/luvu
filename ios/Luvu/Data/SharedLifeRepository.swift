@@ -53,6 +53,21 @@ actor SharedLifeRepository {
         try await supabase.from("moments").insert(moment).execute()
     }
 
+    func uploadMomentPhoto(
+        householdID: UUID,
+        data: Data
+    ) async throws -> String {
+        let path = "\(householdID.uuidString)/\(UUID().uuidString).jpg"
+        try await supabase.storage
+            .from("moments")
+            .upload(
+                path,
+                data: data,
+                options: FileOptions(contentType: "image/jpeg")
+            )
+        return path
+    }
+
     func createPlan(_ plan: Plan) async throws -> Plan {
         try await supabase
             .from("plans")
