@@ -4,6 +4,7 @@ import LuvuCore
 
 actor SharedLifeRepository {
     private let supabase = SupabaseProvider.client
+    private let memoryEngine = MemoryEngineService()
 
     func plans(householdID: UUID) async throws -> [Plan] {
         try await supabase
@@ -98,6 +99,16 @@ actor SharedLifeRepository {
             )
             .eq("plan_id", value: planID.uuidString)
             .execute()
+
+        if let plan: Plan = try? await supabase
+            .from("plans")
+            .select()
+            .eq("id", value: planID.uuidString)
+            .single()
+            .execute()
+            .value {
+            try? await memoryEngine.indexPlan(plan)
+        }
     }
 
     func memories(householdID: UUID) async throws -> [SharedMemory] {
@@ -111,7 +122,15 @@ actor SharedLifeRepository {
     }
 
     func createMemory(_ memory: SharedMemory) async throws {
-        try await supabase.from("shared_memories").insert(memory).execute()
+        let saved: SharedMemory = try await supabase
+            .from("shared_memories")
+            .insert(memory)
+            .select()
+            .single()
+            .execute()
+            .value
+
+        try? await memoryEngine.indexExplicitMemory(saved)
     }
 
     func updateMemory(
@@ -120,7 +139,7 @@ actor SharedLifeRepository {
         value: String,
         visibility: MemoryVisibility
     ) async throws {
-        try await supabase
+        let updated: SharedMemory = try await supabase
             .from("shared_memories")
             .update(
                 MemoryPatch(
@@ -130,10 +149,17 @@ actor SharedLifeRepository {
                 )
             )
             .eq("id", value: id.uuidString)
+            .select()
+            .single()
             .execute()
+            .value
+
+        try? await memoryEngine.indexExplicitMemory(updated)
     }
 
     func deleteMemory(id: UUID) async throws {
+        try? await memoryEngine.deleteSemanticMemory(sourceID: id)
+
         try await supabase
             .from("shared_memories")
             .delete()
@@ -177,13 +203,16 @@ actor SharedLifeRepository {
     }
 
     func createPlan(_ plan: Plan) async throws -> Plan {
-        try await supabase
+        let saved: Plan = try await supabase
             .from("plans")
             .insert(plan)
             .select()
             .single()
             .execute()
             .value
+
+        try? await memoryEngine.indexPlan(saved)
+        return saved
     }
 }
 
