@@ -155,6 +155,23 @@ Deno.serve(async (request) => {
       );
     }
 
+    const { data: quotaAllowed } =
+      await supabase.rpc(
+        "consume_ai_request",
+        {
+          target_household: input.householdID,
+          feature_name: "agent",
+          daily_limit: 150
+        }
+      );
+
+    if (quotaAllowed !== true) {
+      return Response.json(
+        { error: "daily_ai_limit_reached" },
+        { status: 429 }
+      );
+    }
+
     const [
       itemsResult,
       plansResult,
