@@ -48,6 +48,7 @@ Apply in order:
 13. `0013_m11_semantic_memory.sql`
 14. `0014_m11_memory_feedback.sql`
 15. `0015_m11_candidate_hardening.sql`
+16. `0016_m11_agent_quotas.sql`
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
@@ -73,6 +74,7 @@ memory-retrieve
 memory-distill
 resolve-memory-candidate
 memory-backfill
+luvu-agent
 ```
 
 Server-side secrets:
@@ -82,6 +84,7 @@ OPENAI_API_KEY=...
 OPENAI_EXTRACTION_MODEL=gpt-5.6-luna
 OPENAI_SUGGESTION_MODEL=gpt-5.6-luna
 OPENAI_MEMORY_MODEL=gpt-5.6-luna
+OPENAI_AGENT_MODEL=gpt-5.6-luna
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 SUPABASE_SERVICE_ROLE_KEY=...   # delete-account only
 ```
