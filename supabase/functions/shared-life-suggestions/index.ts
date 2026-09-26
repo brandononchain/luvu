@@ -1,0 +1,178 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+type Input = {
+  householdID: string;
+  timeZone: string;
+};
+
+const outputSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    suggestions: {
+      type: "array",
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          id: { type: "string" },
+          householdID: { type: "string" },
+          kind: {
+            type: "string",
+            enum: ["leaveSoon", "openLoop", "planTemplate", "weeklyPreview", "clarification"]
+          },
+          title: { type: "string" },
+          reason: { type: "string" },
+          proposedAction: { type: ["string", "null"] },
+          createdAt: { type: "string" },
+          expiresAt: { type: ["string", "null"] }
+        },
+        required: [
+          "id", "householdID", "kind", "title", "reason",
+          "proposedAction", "createdAt", "expiresAt"
+        ]
+      }
+    }
+  },
+  required: ["suggestions"]
+};
+
+function responseText(result: any): string | null {
+  if (typeof result?.output_text === "string" && result.output_text) return result.output_text;
+  for (const output of result?.output ?? []) {
+    for (const content of output?.content ?? []) {
+      if (content?.type === "output_text" && typeof content.text === "string") {
+        return content.text;
+      }
+    }
+  }
+  return null;
+}
+
+Deno.serve(async (request) => {
+  try {
+    if (request.method !== "POST") {
+      return Response.json({ error: "method_not_allowed" }, { status: 405 });
+    }
+
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
+
+    const input = await request.json() as Input;
+    if (!input.householdID) {
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    }
+
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const key = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const openAIKey = Deno.env.get("OPENAI_API_KEY");
+
+    if (!url || !key || !openAIKey) {
+      return Response.json({ error: "server_not_configured" }, { status: 503 });
+    }
+
+    const supabase = createClient(url, key, {
+      global: { headers: { Authorization: authorization } }
+    });
+
+    const { data: members, error: memberError } = await supabase
+      .from("household_members")
+      .select("user_id")
+      .eq("household_id", input.householdID);
+
+    if (memberError || !members?.length) {
+      return Response.json({ error: "forbidden" }, { status: 403 });
+    }
+
+    const [itemsResult, plansResult, memoryResult] = await Promise.all([
+      supabase
+        .from("shared_items")
+        .select("id,kind,title,status,due_at,starts_at,location_name,updated_at")
+        .eq("household_id", input.householdID)
+        .neq("status", "archived")
+        .limit(40),
+      supabase
+        .from("plans")
+        .select("id,title,notes,starts_at,ends_at,location_name,status,preparation_minutes,travel_minutes,target_arrival_at")
+        .eq("household_id", input.householdID)
+        .eq("status", "active")
+        .limit(20),
+      supabase
+        .from("shared_memories")
+        .select("kind,key,value,source_label,confidence")
+        .eq("household_id", input.householdID)
+        .eq("visibility", "shared")
+        .limit(40)
+    ]);
+
+    if (itemsResult.error || plansResult.error || memoryResult.error) {
+      return Response.json({ error: "context_query_failed" }, { status: 500 });
+    }
+
+    const model = Deno.env.get("OPENAI_SUGGESTION_MODEL") ?? "gpt-5.6-luna";
+    const now = new Date().toISOString();
+
+    const upstream = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${openAIKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model,
+        instructions: [
+          "You are luvu's coordination suggestion engine for a couple.",
+          "Use only the supplied shared household context.",
+          "Never infer relationship quality, emotions, intent, blame, or private facts.",
+          "Never create commitments or take actions.",
+          "Suggestions must be optional, calm, concrete, explainable, and grounded in cited context.",
+          "Prioritize open loops, upcoming timing, useful clarification, and lightweight plan templates.",
+          "Do not repeat trivial completed work.",
+          "Return no suggestion when nothing useful needs attention.",
+          "The reason must explain which supplied fact caused the suggestion without exposing hidden reasoning."
+        ].join("\n"),
+        input: JSON.stringify({
+          now,
+          timeZone: input.timeZone,
+          householdID: input.householdID,
+          sharedItems: itemsResult.data ?? [],
+          activePlans: plansResult.data ?? [],
+          approvedSharedMemories: memoryResult.data ?? []
+        }),
+        text: {
+          format: {
+            type: "json_schema",
+            name: "luvu_shared_life_suggestions",
+            strict: true,
+            schema: outputSchema
+          }
+        }
+      })
+    });
+
+    if (!upstream.ok) {
+      console.error("OpenAI suggestion error", upstream.status, await upstream.text());
+      return Response.json({ error: "ai_provider_error" }, { status: 502 });
+    }
+
+    const result = await upstream.json();
+    const text = responseText(result);
+    if (!text) return Response.json({ error: "empty_ai_response" }, { status: 502 });
+
+    const parsed = JSON.parse(text);
+    for (const suggestion of parsed.suggestions ?? []) {
+      suggestion.householdID = input.householdID;
+      suggestion.createdAt = suggestion.createdAt || now;
+      suggestion.id = suggestion.id || crypto.randomUUID();
+    }
+
+    return Response.json(parsed);
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "internal_error" }, { status: 500 });
+  }
+});
