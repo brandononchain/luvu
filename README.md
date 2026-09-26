@@ -98,9 +98,9 @@ supabase/
 
 - ✅ **M0** — Product foundation
 - ✅ **M1** — Native shell + Messages extension scaffold
-- 🚧 **M2** — Auth, partner pairing, persistence, realtime, AI proposals
+- ✅ **M2** — Auth, partner pairing, persistence, realtime, AI proposals
 
-## M2 definition of done
+## M2 shipped
 
 - authenticated user session
 - one private paired household
