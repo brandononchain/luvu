@@ -12,13 +12,14 @@
 - ✅ M7 Reliability/privacy foundation
 - ✅ M8 App Store production code/config
 - ✅ M9 Explainable intelligence
+- ✅ M10 Native live iMessage bubble interaction (code)
 
 ## External provisioning gates
 
 These cannot be completed by repository code alone:
 
 - create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0011`
+- apply migrations `0001` through `0012`
 - run Supabase security + performance advisors
 - deploy `extract-shared-items`, `delete-account`, and `shared-life-suggestions`
 - set OpenAI and server-side Supabase secrets
@@ -28,7 +29,7 @@ These cannot be completed by repository code alone:
 - configure Messages + Sign in with Apple + APNs
 - add final production app-icon binaries
 - build/archive in Xcode on macOS
-- validate on two physical iPhones
+- validate M10 live transcript layouts on two physical iPhones
 - upload archive to App Store Connect / TestFlight
 - provide public privacy/support URLs on luvu.my
 
