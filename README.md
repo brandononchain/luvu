@@ -2,7 +2,7 @@
 
 > **less managing. more us.**
 
-**luvu** is an iMessage-first shared-life app for couples. It turns the conversations you already have into shared plans, tasks, moments, reminders, and memories — without making your relationship feel like project management.
+**luvu** is an iMessage-first shared-life app for couples. It turns intentional conversation into shared plans, tasks, timing, memories, moments, and explainable next steps — without making a relationship feel like project management.
 
 ### A softer way to share life together.
 
@@ -19,15 +19,15 @@ Couples coordinate constantly in Messages:
 - “Let’s book the Miami hotel tonight.”
 - “Remind me about Mom on Sunday.”
 
-luvu converts intentional capture into durable shared state:
+luvu turns that intentional input into five durable primitives:
 
 - **Do** — tasks and chores
 - **Be** — appointments, pickups, reservations, places to be
-- **Plan** — trips, events, goals, and multi-step outcomes
-- **Remember** — useful shared context
+- **Plan** — trips, dates, events, and multi-step outcomes
+- **Remember** — approved shared context
 - **Ask** — open loops waiting on the other person
 
-The Messages extension is the fastest capture surface. The companion iOS app is the complete shared-life view.
+The Messages extension is the fastest capture surface. The companion iOS app is the complete shared-life space.
 
 ## Brand
 
@@ -48,69 +48,96 @@ Warm. Calm. Intimate. Reassuring. Modern.
 | Token | Hex | Role |
 | --- | --- | --- |
 | Ivory | `#FCF9F4` | primary background |
-| Oat | `#EADFD4` | secondary surface |
-| Dusty Rose | `#DDA7A3` | warm action/accent |
-| Mauve | `#B7908F` | secondary romantic accent |
+| Oat | `#EADFD4` | warm secondary surface |
+| Dusty Rose | `#DDA7A3` | primary emotional accent |
+| Mauve | `#B7908F` | secondary accent |
 | Sage | `#A7B29B` | calm/supportive state |
 | Cocoa | `#5C3E3A` | primary text + CTA |
 
-Typography direction: **Inter** for UI and **Fraunces** for editorial moments.
+Typography direction: **Inter** for functional UI and **Fraunces** for editorial moments.
 
 ## Architecture
 
 ```
-Messages Extension ─┐
+iMessage Extension ─┐
                     ├── LuvuCore ── Supabase
 Companion iOS App ──┘              │
-                                   ├── Auth + pairing
-                                   ├── Postgres + RLS
+                                   ├── Auth + Apple Sign In
+                                   ├── Pairing + Postgres + RLS
                                    ├── Realtime
-                                   ├── AI extraction edge function
-                                   └── Notifications
+                                   ├── Private Storage
+                                   ├── Edge Functions
+                                   ├── OpenAI Responses API
+                                   ├── APNs registration
+                                   └── EventKit / MapKit
 ```
 
-The Messages extension does **not** assume arbitrary access to native iMessage history. luvu uses explicit capture and luvu-authored interactive messages.
+The Messages extension does **not** claim access to arbitrary native iMessage history. Users intentionally capture something into luvu.
 
-## Product rule
+## Product invariant
 
 AI creates a **proposal**, never a hidden commitment.
 
 ```
-message → extract → structured proposal → human confirms → shared state
+intentional capture
+      ↓
+structured extraction
+      ↓
+confidence + ambiguity
+      ↓
+human review
+      ↓
+Add to us
+      ↓
+canonical shared state
 ```
 
-Material ambiguity must be surfaced before creation.
+The same rule applies to proactive suggestions: luvu may explain a useful next step, but the couple remains in control.
 
 ## Repository
 
 ```
-docs/                  Product, UX, architecture, milestones
+docs/
+  BRAND.md
+  PRODUCT.md
+  ARCHITECTURE.md
+  ROADMAP.md
+  PRIVACY.md
+  APP_STORE.md
+  RELEASE.md
+  SETUP.md
+
 ios/
   Luvu/                 Companion SwiftUI app
   LuvuMessages/         Messages extension
-  LuvuCore/             Shared domain package
+  LuvuCore/             Shared Swift domain package
+
 supabase/
-  migrations/           Postgres schema + RLS
-  functions/            Edge functions
+  migrations/           Schema, RLS, reliability + privacy
+  functions/
+    extract-shared-items/
+    shared-life-suggestions/
+    delete-account/
 ```
 
 ## Milestones
 
 - ✅ **M0** — Product foundation
-- ✅ **M1** — Native shell + Messages extension scaffold
-- ✅ **M2** — Auth, partner pairing, persistence, realtime, AI proposals
+- ✅ **M1** — Native shell
+- ✅ **M2** — Auth, pairing, persistence, Realtime, AI proposals
+- ✅ **M3** — Authenticated iMessage capture + confirmation + cards
+- ✅ **M4** — Plans, subtasks, calendar + time intelligence
+- ✅ **M5** — Shared/private memory graph + provenance + editing
+- ✅ **M6** — Moments, notes, private photos + plan→moment flow
+- ✅ **M7** — Offline completion replay, idempotency, privacy, export + deletion
+- ✅ **M8** — Apple sign-in, APNs registration, privacy/App Store configuration
+- ✅ **M9** — Explainable shared-life suggestions + preference feedback
 
-## M2 shipped
+### Deployment status
 
-- authenticated user session
-- one private paired household
-- invite creation + acceptance
-- household-scoped RLS
-- persistent shared items
-- realtime subscription contract
-- AI text → structured proposal endpoint
-- proposal confirmation before canonical write
-- no secrets embedded in the iOS bundle
+The repository is **code-complete through M9**, but not yet live-deployed. A dedicated luvu Supabase project and Apple signing/App Store configuration are still required. The connected Supabase account currently exposes only an unrelated **Roam App** project, which is intentionally untouched.
+
+See `docs/RELEASE.md` for the remaining external gates.
 
 ---
 
