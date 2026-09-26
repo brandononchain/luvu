@@ -8,6 +8,9 @@ struct MoreView: View {
     @State private var littleMoments = true
     @State private var weeklyPreview = true
     @State private var deleting = false
+    @State private var hasLoadedSettings = false
+
+    private let settingsService = HouseholdSettingsService()
 
     var body: some View {
         NavigationStack {
@@ -72,6 +75,38 @@ struct MoreView: View {
             .scrollContentBackground(.hidden)
             .background(LuvuTheme.ivory)
             .navigationTitle("More")
+            .task { await loadSettings() }
+            .onChange(of: retainSourceText) { _, _ in persistSettings() }
+            .onChange(of: littleMoments) { _, _ in persistSettings() }
+            .onChange(of: weeklyPreview) { _, _ in persistSettings() }
+        }
+    }
+
+    private func loadSettings() async {
+        guard let householdID = session.householdID else { return }
+
+        if let settings = try? await settingsService.load(householdID: householdID) {
+            retainSourceText = settings.retainAISourceText
+            littleMoments = settings.littleMomentPrompts
+            weeklyPreview = settings.weeklyPreview
+        }
+
+        hasLoadedSettings = true
+    }
+
+    private func persistSettings() {
+        guard
+            hasLoadedSettings,
+            let householdID = session.householdID
+        else { return }
+
+        Task {
+            try? await settingsService.save(
+                householdID: householdID,
+                retainAISourceText: retainSourceText,
+                littleMomentPrompts: littleMoments,
+                weeklyPreview: weeklyPreview
+            )
         }
     }
 
