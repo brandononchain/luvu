@@ -1,5 +1,6 @@
 import AuthenticationServices
 import CryptoKit
+import Security
 import SwiftUI
 
 struct AppleSignInView: View {
