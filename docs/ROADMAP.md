@@ -1,174 +1,115 @@
 # luvu roadmap
 
 ## M0 — Product foundation ✅
-
 Product thesis, shared-life primitives, architecture, first schema, shared Swift domain.
 
 ## M1 — Native shell + Messages extension ✅
-
-SwiftUI shell, initial Messages extension, shared domain package, branded product direction.
+SwiftUI shell, Messages target, design system, branded product direction.
 
 ## M2 — Real shared state ✅
+Auth, pairing, persistent household data, RLS, Realtime, AI proposals, confirmation-before-write.
 
-Auth, pairing, persistent household data, Realtime, AI proposals, confirmation-before-write.
-
----
-
-## M3 — iMessage becomes the product
-
-**Goal:** make luvu useful without leaving the conversation.
-
-### Build
-- App Group shared session/bootstrap state
+## M3 — iMessage becomes the product ✅
+- protected App Group session bridge
 - authenticated Messages extension
-- compact and expanded extension states
-- text → proposal directly inside Messages
-- proposal confirmation inside Messages
-- luvu-generated message card with deep-link payload
-- open existing shared item from a sent card
-- complete / edit from Messages
-- partner-visible state updates
-- graceful “Open luvu” fallback when an action requires the companion app
-- proper Messages presentation transitions
+- intentional capture inside Messages
+- AI proposal review inside Messages
+- Add to us
+- first-class Plan/Memory promotion
+- tappable luvu message cards
+- deep links
+- main-app fallback
 
-### Exit criteria
-A paired couple can coordinate one full task or plan from inside their existing iMessage conversation.
+**Exit condition:** a paired couple can capture and commit a shared item from their iMessage conversation.
 
----
+## M4 — Shared plans + time intelligence ✅
+- first-class plans
+- persisted subtasks
+- plan notes/dates/location
+- target arrival
+- preparation + travel buffers
+- leave-by and get-ready-by derivation
+- EventKit calendar write
+- local timing notifications
+- persisted calendar linkage
+- MapKit travel-time provider
 
-## M4 — Shared plans + time intelligence
+**Exit condition:** luvu can coordinate an appointment, date, trip, or family plan with shared timing.
 
-**Goal:** graduate from isolated tasks into coordinated life planning.
+## M5 — Shared memory graph ✅
+- person/place/preference/routine/decision/fact memory types
+- shared vs private-to-creator visibility
+- provenance: “Why luvu knows this”
+- confidence
+- manual memory creation
+- editing + deletion
+- approved shared memories available to suggestion context
 
-### Build
-- first-class Plan model
-- plan membership / subtasks
-- notes and decisions
-- due dates / target dates
-- event start + target arrival
-- preparation buffer
-- travel buffer
-- derived leave-by time
-- EventKit calendar integration
-- conflict awareness
-- notification scheduler
-- Today / Upcoming sections
+**Exit condition:** memory is explicit, reversible, explainable, and useful to future coordination.
 
-### Exit criteria
-luvu can reliably manage a dinner, appointment, weekend plan, or trip with timing and ownership.
+## M6 — Moments + relationship layer ✅
+- notes
+- private household photo storage
+- PhotosPicker upload
+- short-lived signed photo URLs
+- milestones / recaps
+- plan→moment transition
+- optional little-moment suggestions controlled by household setting
 
----
+**Exit condition:** luvu contains a shared story as well as shared work.
 
-## M5 — Shared memory graph
-
-**Goal:** make luvu more useful the longer a couple uses it.
-
-### Build
-- Remember objects
-- people / places / recurring context
-- routines
-- preference memory
-- decision history
-- lightweight entity resolution
-- privacy controls per memory
-- “Why luvu thinks this” provenance
-- reversible memory edits
-- semantic retrieval for active plans
-
-### Exit criteria
-luvu can use approved shared context to make future captures faster without silently inventing facts.
-
----
-
-## M6 — Moments + relationship layer
-
-**Goal:** make the app emotionally valuable, not just operationally valuable.
-
-### Build
-- Moments / Memories feed
-- notes to each other
-- photos
-- milestone moments
-- shared recap
-- optional “little moment” prompts
-- plan → memory transition after an event
-- editorial Fraunces-led surfaces from the locked visual system
-
-### Exit criteria
-Opening luvu feels like opening a shared life space, not a task manager.
-
----
-
-## M7 — Reliability + privacy hardening
-
-**Goal:** production-grade trust.
-
-### Build
-- offline queue
-- retry/idempotency
-- realtime reconnect validation
-- conflict resolution
-- structured error states
+## M7 — Reliability + privacy hardening ✅ code foundation
+- protected offline mutation queue
+- offline task-completion replay
+- idempotency receipts
+- canonical database reconciliation
+- household leave flow
+- export
 - account deletion
-- household dissolution / re-pairing
-- export shared data
-- raw-source retention controls
-- privacy policy + data map
-- telemetry without conversation-content leakage
-- database advisor pass
-- security tests for RLS/RPC boundaries
+- safe account-deletion FK semantics
+- raw AI source retention off by default
+- persisted privacy preferences
+- audit/device tables
+- SECURITY DEFINER execution lockdown
+- privacy data map
 
-### Exit criteria
-No common network, session, pairing, or sync failure can corrupt shared state or expose another household’s data.
+**Live gate:** run Supabase security/performance advisors and two-household RLS tests after the dedicated project is provisioned.
 
----
+## M8 — App Store production ✅ code/config
+- native Sign in with Apple + nonce
+- App Group entitlement
+- Messages extension entitlement
+- push entitlement + APNs registration
+- device token persistence
+- URL scheme
+- calendar/photo permission descriptions
+- Apple privacy manifest
+- AI request limits
+- App Store review notes
+- release smoke-test checklist
 
-## M8 — App Store production
+**External gate:** Apple Developer identifiers/profiles, final icon binaries, APNs production credentials, TestFlight/App Store Connect upload, luvu.my legal/support URLs.
 
-**Goal:** ship the first public version.
-
-### Build
-- final app icon + launch experience
-- onboarding polish
-- Sign in with Apple
-- push notification entitlements
-- production Supabase environment
-- production OpenAI limits / spend controls
-- TestFlight
-- accessibility pass
-- analytics funnels
-- crash reporting
-- App Store screenshots
-- privacy nutrition labels
-- review notes explaining Messages-extension behavior
-- support / legal pages on luvu.my
-
-### Exit criteria
-A new couple can install from TestFlight/App Store, pair, use iMessage capture, plan their life, and stay synced without developer intervention.
-
----
-
-## M9 — Intelligence expansion
-
-**Goal:** move from capture to proactive coordination while preserving agency.
-
-### Potential scope
-- calendar-aware suggestions
-- travel-time providers
-- itinerary parsing
-- reservation/email import
-- recurring routines
+## M9 — Intelligence expansion ✅ foundation
+- explainable suggestion engine
 - open-loop detection
-- “You both said…” clarification
-- weekly shared preview
-- plan templates generated from natural language
+- leave-soon/timing suggestions
+- clarification suggestions
+- weekly preview
+- little-moment prompts
+- plan-template suggestions
+- approved shared-memory context
+- dismissed-suggestion feedback
+- household preference enforcement
+- accepted suggestion → normal luvu proposal → human confirmation
+- cost guardrails
 
-Every proactive action remains explainable and user-confirmed.
+**Invariant:** proactive intelligence never silently creates or changes shared commitments.
 
 ---
 
-## Suggested sequence
+## Next operational phase
 
-`M3 → M4 → M5 → M6 → M7 → M8 → M9`
+The next work is deployment + real-device validation:
 
-The product should reach private TestFlight during M4/M5 rather than waiting for every long-term feature.
+`Dedicated Supabase → migrations/functions → Apple capabilities → two iPhones → TestFlight → real couples`
