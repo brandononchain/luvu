@@ -18,6 +18,7 @@ public struct LuvuSuggestion: Identifiable, Codable, Equatable, Sendable {
     public var proposedAction: String?
     public var createdAt: Date
     public var expiresAt: Date?
+    public var memoryDocumentIDs: [UUID]
 
     public init(
         id: UUID = UUID(),
@@ -27,7 +28,8 @@ public struct LuvuSuggestion: Identifiable, Codable, Equatable, Sendable {
         reason: String,
         proposedAction: String? = nil,
         createdAt: Date = .now,
-        expiresAt: Date? = nil
+        expiresAt: Date? = nil,
+        memoryDocumentIDs: [UUID] = []
     ) {
         self.id = id
         self.householdID = householdID
@@ -37,5 +39,6 @@ public struct LuvuSuggestion: Identifiable, Codable, Equatable, Sendable {
         self.proposedAction = proposedAction
         self.createdAt = createdAt
         self.expiresAt = expiresAt
+        self.memoryDocumentIDs = memoryDocumentIDs
     }
 }
