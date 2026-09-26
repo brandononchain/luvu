@@ -112,7 +112,7 @@ Deno.serve(async (request) => {
         title: memory.key,
         content: `${memory.key}: ${memory.value}`,
         confidence: memory.confidence,
-        importance: 0.7,
+        importance: candidate.importance ?? 0.7,
         metadata: {
           memory_kind: memory.kind,
           learned_from: candidate.source_type,
