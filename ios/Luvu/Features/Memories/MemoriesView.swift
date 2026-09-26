@@ -68,6 +68,9 @@ struct MemoriesView: View {
                 }
             }
             .task { await load() }
+            .onChange(of: session.sharedLifeRevision) { _, _ in
+                Task { await load() }
+            }
             .sheet(item: $editingMemory) { memory in
                 MemoryEditor(memory: memory) {
                     await load()
