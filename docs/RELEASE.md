@@ -20,7 +20,7 @@
 These cannot be completed by repository code alone:
 
 - create/select a dedicated **luvu** Supabase project
-- apply migrations `0001` through `0015`
+- apply migrations `0001` through `0016`
 - run Supabase security + performance advisors
 - deploy Edge Functions:
   - `extract-shared-items`
@@ -31,6 +31,7 @@ These cannot be completed by repository code alone:
   - `memory-distill`
   - `resolve-memory-candidate`
   - `memory-backfill`
+  - `luvu-agent`
 - set OpenAI + embedding + server-side Supabase secrets
 - configure Supabase Apple Auth provider
 - configure Apple Developer App IDs
