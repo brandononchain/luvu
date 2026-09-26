@@ -137,8 +137,14 @@ final class MessagesViewController: MSMessagesAppViewController {
                 TranscriptBubbleView(
                     itemID: id,
                     fallbackTitle: fallbackTitle,
-                    onOpen: { [weak self] in
-                        self?.openMainApp(link.url)
+                    onOpen: { [weak self] planID in
+                        if let planID {
+                            self?.openMainApp(
+                                LuvuDeepLink.plan(planID).url
+                            )
+                        } else {
+                            self?.openMainApp(link.url)
+                        }
                     },
                     onExpandEdit: { [weak self] title in
                         self?.pendingDraft = title
