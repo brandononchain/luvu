@@ -6,6 +6,7 @@ private struct LuvuAgentRequest: Encodable {
     let householdID: UUID
     let message: String
     let timeZone: String
+    let threadID: UUID?
 }
 
 actor LuvuAgentService {
@@ -13,7 +14,8 @@ actor LuvuAgentService {
 
     func send(
         householdID: UUID,
-        message: String
+        message: String,
+        threadID: UUID? = nil
     ) async throws -> LuvuAgentTurn {
         let clean = message.trimmingCharacters(
             in: .whitespacesAndNewlines
@@ -29,7 +31,8 @@ actor LuvuAgentService {
                 body: LuvuAgentRequest(
                     householdID: householdID,
                     message: clean,
-                    timeZone: TimeZone.current.identifier
+                    timeZone: TimeZone.current.identifier,
+                    threadID: threadID
                 )
             )
         )
