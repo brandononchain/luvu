@@ -1,4 +1,5 @@
 import Foundation
+import LuvuCore
 
 @MainActor
 final class TranscriptBubbleModel: ObservableObject {
