@@ -58,8 +58,13 @@ actor MessagesAPI {
             assigneeType = "member"
             assigneeUserID = snapshot.userID
         case .partner:
-            assigneeType = "member"
-            assigneeUserID = members.first(where: { $0.userID != snapshot.userID })?.userID
+            if let partnerID = members.first(where: { $0.userID != snapshot.userID })?.userID {
+                assigneeType = "member"
+                assigneeUserID = partnerID
+            } else {
+                assigneeType = "unassigned"
+                assigneeUserID = nil
+            }
         case .together:
             assigneeType = "together"
             assigneeUserID = nil
@@ -94,7 +99,61 @@ actor MessagesAPI {
         guard let item = try JSONDecoder.luvu.decode([CreatedItem].self, from: data).first else {
             throw APIError.emptyResponse
         }
+
+        if kind == .plan {
+            try await createPlan(proposal: proposal, title: title)
+        } else if kind == .remember {
+            try await createMemory(proposal: proposal, title: title)
+        }
+
         return item
+    }
+
+    private func createPlan(
+        proposal: SharedItemProposal,
+        title: String
+    ) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/rest/v1/plans"))
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            CreatePlanRequest(
+                householdID: snapshot.householdID,
+                title: title,
+                notes: proposal.sourceText,
+                startsAt: proposal.startsAt.value ?? proposal.dueAt.value,
+                locationName: proposal.locationName.value,
+                status: "active",
+                createdBy: snapshot.userID
+            )
+        )
+
+        _ = try await perform(request)
+    }
+
+    private func createMemory(
+        proposal: SharedItemProposal,
+        title: String
+    ) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "/rest/v1/shared_memories"))
+        request.httpMethod = "POST"
+        addHeaders(to: &request)
+
+        request.httpBody = try JSONEncoder.luvu.encode(
+            CreateMemoryRequest(
+                householdID: snapshot.householdID,
+                kind: "fact",
+                key: title,
+                value: proposal.sourceText,
+                visibility: "shared",
+                sourceLabel: "Captured and confirmed in luvu",
+                confidence: proposal.title.confidence,
+                createdBy: snapshot.userID
+            )
+        )
+
+        _ = try await perform(request)
     }
 
     private func householdMembers() async throws -> [Member] {
@@ -195,6 +254,44 @@ private struct CreateItemRequest: Encodable {
         case dueAt = "due_at"
         case startsAt = "starts_at"
         case locationName = "location_name"
+        case createdBy = "created_by"
+    }
+}
+
+private struct CreatePlanRequest: Encodable {
+    let householdID: UUID
+    let title: String
+    let notes: String
+    let startsAt: Date?
+    let locationName: String?
+    let status: String
+    let createdBy: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case title, notes
+        case startsAt = "starts_at"
+        case locationName = "location_name"
+        case status
+        case createdBy = "created_by"
+    }
+}
+
+private struct CreateMemoryRequest: Encodable {
+    let householdID: UUID
+    let kind: String
+    let key: String
+    let value: String
+    let visibility: String
+    let sourceLabel: String
+    let confidence: Double
+    let createdBy: UUID
+
+    enum CodingKeys: String, CodingKey {
+        case householdID = "household_id"
+        case kind, key, value, visibility
+        case sourceLabel = "source_label"
+        case confidence
         case createdBy = "created_by"
     }
 }
