@@ -178,7 +178,15 @@ actor SharedLifeRepository {
     }
 
     func createMoment(_ moment: Moment) async throws {
-        try await supabase.from("moments").insert(moment).execute()
+        let saved: Moment = try await supabase
+            .from("moments")
+            .insert(moment)
+            .select()
+            .single()
+            .execute()
+            .value
+
+        try? await memoryEngine.indexMoment(saved)
     }
 
     func uploadMomentPhoto(
