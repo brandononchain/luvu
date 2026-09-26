@@ -3,26 +3,35 @@ import LuvuCore
 
 @MainActor
 final class MessagesModel: ObservableObject {
+    enum Mode: String, CaseIterable {
+        case add = "Add"
+        case ask = "Ask"
+    }
+
     enum State {
         case signedOut
         case ready
         case loading
         case review([SharedItemProposal])
+        case agent(LuvuAgentTurn)
         case error(String)
     }
 
     @Published var state: State = .ready
     @Published var text: String
+    @Published var mode: Mode
 
     let editingItemID: UUID?
     private var api: MessagesAPI?
 
     init(
         initialText: String = "",
-        editingItemID: UUID? = nil
+        editingItemID: UUID? = nil,
+        initialMode: Mode = .add
     ) {
         text = initialText
         self.editingItemID = editingItemID
+        self.mode = editingItemID == nil ? initialMode : .add
 
         do {
             guard let snapshot = try SharedSessionBridge.read() else {
@@ -43,7 +52,6 @@ final class MessagesModel: ObservableObject {
         }
     }
 
-    /// Returns true when this submission was an in-place edit.
     @discardableResult
     func submit() async -> Bool {
         let clean = text.trimmingCharacters(
@@ -68,8 +76,16 @@ final class MessagesModel: ObservableObject {
         }
 
         do {
-            let proposals = try await api.extract(text: clean)
-            state = .review(proposals)
+            switch mode {
+            case .add:
+                let proposals = try await api.extract(text: clean)
+                state = .review(proposals)
+
+            case .ask:
+                let turn = try await api.agent(text: clean)
+                state = .agent(turn)
+            }
+
             return false
         } catch {
             state = .error(error.localizedDescription)
@@ -94,7 +110,42 @@ final class MessagesModel: ObservableObject {
         }
     }
 
+    func confirm(
+        _ action: LuvuAgentAction
+    ) async -> CreatedItem? {
+        let proposal = SharedItemProposal(
+            kind: .init(
+                value: action.kind,
+                confidence: action.confidence
+            ),
+            title: .init(
+                value: action.title,
+                confidence: action.confidence
+            ),
+            assignee: .init(
+                value: action.assignee,
+                confidence: action.confidence
+            ),
+            dueAt: .init(
+                value: action.dueAt,
+                confidence: action.confidence
+            ),
+            startsAt: .init(
+                value: action.startsAt,
+                confidence: action.confidence
+            ),
+            locationName: .init(
+                value: action.locationName,
+                confidence: action.confidence
+            ),
+            sourceText: action.reason
+        )
+
+        return await confirm(proposal)
+    }
+
     func reset() {
+        text = ""
         state = api == nil ? .signedOut : .ready
     }
 }
