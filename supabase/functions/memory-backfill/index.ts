@@ -1,12 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {
-  upsertMemoryDocument,
+  MemoryDocumentInput,
+  upsertMemoryDocuments,
   userSupabase
 } from "../_shared/memory.ts";
 
 type Input = {
   householdID: string;
 };
+
+const BATCH_SIZE = 48;
 
 Deno.serve(async (request) => {
   try {
@@ -99,48 +102,39 @@ Deno.serve(async (request) => {
         momentsResult.error,
         decisionsResult.error
       );
+
       return Response.json(
         { error: "backfill_query_failed" },
         { status: 500 }
       );
     }
 
-    let indexedMemories = 0;
-    let indexedPlans = 0;
-    let indexedMoments = 0;
-    let indexedDecisions = 0;
+    const documents: MemoryDocumentInput[] = [];
 
     for (const memory of memoriesResult.data ?? []) {
-      try {
-        await upsertMemoryDocument(
-          supabase,
-          {
-            householdID: memory.household_id,
-            ownerUserID:
-              memory.visibility === "privateToCreator"
-                ? memory.created_by
-                : null,
-            visibility: memory.visibility,
-            sourceType: "explicit_memory",
-            sourceID: memory.id,
-            title: memory.key,
-            content: `${memory.key}: ${memory.value}`,
-            confidence: memory.confidence ?? 1,
-            importance: 0.75,
-            metadata: {
-              memory_kind: memory.kind,
-              provenance: memory.source_label ?? "explicit"
-            }
-          }
-        );
-        indexedMemories += 1;
-      } catch (error) {
-        console.error("memory backfill row failed", memory.id, error);
-      }
+      documents.push({
+        householdID: memory.household_id,
+        ownerUserID:
+          memory.visibility === "privateToCreator"
+            ? memory.created_by
+            : null,
+        visibility: memory.visibility,
+        sourceType: "explicit_memory",
+        sourceID: memory.id,
+        title: memory.key,
+        content: `${memory.key}: ${memory.value}`,
+        confidence: memory.confidence ?? 1,
+        importance: 0.75,
+        metadata: {
+          memory_kind: memory.kind,
+          provenance:
+            memory.source_label ?? "explicit"
+        }
+      });
     }
 
     for (const plan of plansResult.data ?? []) {
-      const content = [
+      const text = [
         plan.title,
         plan.notes,
         plan.location_name
@@ -148,105 +142,110 @@ Deno.serve(async (request) => {
         .filter(Boolean)
         .join(". ");
 
-      if (!content) continue;
+      if (!text) continue;
 
-      try {
-        await upsertMemoryDocument(
-          supabase,
-          {
-            householdID: plan.household_id,
-            visibility: "shared",
-            sourceType: "plan",
-            sourceID: plan.id,
-            title: plan.title,
-            content,
-            confidence: 1,
-            importance: 0.62,
-            metadata: {
-              status: plan.status
-            }
-          }
-        );
-        indexedPlans += 1;
-      } catch (error) {
-        console.error("plan backfill row failed", plan.id, error);
-      }
+      documents.push({
+        householdID: plan.household_id,
+        visibility: "shared",
+        sourceType: "plan",
+        sourceID: plan.id,
+        title: plan.title,
+        content: text,
+        confidence: 1,
+        importance: 0.62,
+        metadata: {
+          status: plan.status
+        }
+      });
     }
 
     for (const moment of momentsResult.data ?? []) {
-      const content = [
+      const text = [
         moment.title,
         moment.body
       ]
         .filter(Boolean)
         .join(". ");
 
-      if (!content) continue;
+      if (!text) continue;
 
-      try {
-        await upsertMemoryDocument(
-          supabase,
-          {
-            householdID: moment.household_id,
-            visibility: "shared",
-            sourceType: "moment",
-            sourceID: moment.id,
-            title: moment.title,
-            content,
-            confidence: 1,
-            importance:
-              moment.kind === "milestone"
-                ? 0.72
-                : 0.48,
-            metadata: {
-              moment_kind: moment.kind
-            }
-          }
-        );
-        indexedMoments += 1;
-      } catch (error) {
-        console.error("moment backfill row failed", moment.id, error);
-      }
+      documents.push({
+        householdID: moment.household_id,
+        visibility: "shared",
+        sourceType: "moment",
+        sourceID: moment.id,
+        title: moment.title,
+        content: text,
+        confidence: 1,
+        importance:
+          moment.kind === "milestone"
+            ? 0.72
+            : 0.48,
+        metadata: {
+          moment_kind: moment.kind
+        }
+      });
     }
 
     for (const decision of decisionsResult.data ?? []) {
-      const content =
-        `${decision.question}: ${decision.decision}`;
+      documents.push({
+        householdID: decision.household_id,
+        visibility: "shared",
+        sourceType: "plan_decision",
+        sourceID: decision.id,
+        title: decision.question,
+        content:
+          `${decision.question}: ${decision.decision}`,
+        confidence: 1,
+        importance: 0.72,
+        metadata: {
+          plan_id: decision.plan_id
+        }
+      });
+    }
+
+    let indexed = 0;
+    const failures: {
+      sourceType: string;
+      sourceID: string;
+    }[] = [];
+
+    for (
+      let offset = 0;
+      offset < documents.length;
+      offset += BATCH_SIZE
+    ) {
+      const batch = documents.slice(
+        offset,
+        offset + BATCH_SIZE
+      );
 
       try {
-        await upsertMemoryDocument(
+        const ids = await upsertMemoryDocuments(
           supabase,
-          {
-            householdID: decision.household_id,
-            visibility: "shared",
-            sourceType: "plan_decision",
-            sourceID: decision.id,
-            title: decision.question,
-            content,
-            confidence: 1,
-            importance: 0.72,
-            metadata: {
-              plan_id: decision.plan_id
-            }
-          }
+          batch
         );
-        indexedDecisions += 1;
+        indexed += ids.length;
       } catch (error) {
         console.error(
-          "decision backfill row failed",
-          decision.id,
+          "memory backfill batch failed",
+          offset,
           error
         );
+
+        for (const document of batch) {
+          failures.push({
+            sourceType: document.sourceType,
+            sourceID: document.sourceID
+          });
+        }
       }
     }
 
     return Response.json({
-      indexed: {
-        memories: indexedMemories,
-        plans: indexedPlans,
-        moments: indexedMoments,
-        decisions: indexedDecisions
-      }
+      attempted: documents.length,
+      indexed,
+      failures
     });
   } catch (error) {
     console.error(error);
