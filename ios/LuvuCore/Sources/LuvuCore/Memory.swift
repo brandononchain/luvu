@@ -27,6 +27,17 @@ public struct SharedMemory: Identifiable, Codable, Equatable, Sendable {
     public var createdAt: Date
     public var updatedAt: Date
 
+    enum CodingKeys: String, CodingKey {
+        case id
+        case householdID = "household_id"
+        case kind, key, value, visibility
+        case sourceLabel = "source_label"
+        case confidence
+        case createdBy = "created_by"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
     public init(
         id: UUID = UUID(),
         householdID: UUID,
