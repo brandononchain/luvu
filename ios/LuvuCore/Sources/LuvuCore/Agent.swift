@@ -32,17 +32,20 @@ public struct LuvuAgentAction: Codable, Equatable, Sendable {
 }
 
 public struct LuvuAgentTurn: Codable, Equatable, Sendable {
+    public let threadID: UUID
     public let reply: String
     public let clarificationQuestion: String?
     public let proposedActions: [LuvuAgentAction]
     public let memoryDocumentIDs: [UUID]
 
     public init(
+        threadID: UUID,
         reply: String,
         clarificationQuestion: String? = nil,
         proposedActions: [LuvuAgentAction] = [],
         memoryDocumentIDs: [UUID] = []
     ) {
+        self.threadID = threadID
         self.reply = reply
         self.clarificationQuestion = clarificationQuestion
         self.proposedActions = proposedActions
