@@ -133,6 +133,27 @@ Deno.serve(async (request) => {
       return Response.json({ error: "forbidden" }, { status: 403 });
     }
 
+    const quota = await fetch(
+      `${supabaseURL}/rest/v1/rpc/consume_ai_request`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+          apikey: anonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          target_household: input.householdID,
+          feature_name: "extract",
+          daily_limit: 200
+        })
+      }
+    );
+
+    if (!quota.ok || (await quota.json()) !== true) {
+      return Response.json({ error: "daily_ai_limit_reached" }, { status: 429 });
+    }
+
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) {
       return Response.json({ error: "ai_not_configured" }, { status: 503 });
