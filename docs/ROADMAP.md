@@ -106,6 +106,22 @@ Auth, pairing, persistent household data, RLS, Realtime, AI proposals, confirmat
 
 **Invariant:** proactive intelligence never silently creates or changes shared commitments.
 
+## M11 — Agent + Memory Engine ✅ core foundation
+
+- Supabase pgvector semantic memory
+- household-scoped hybrid retrieval
+- structured + semantic RAG
+- extraction RAG
+- suggestion RAG
+- retrieval telemetry
+- suggestion → memory usefulness feedback
+- approval-first memory candidates
+- explicit-memory / Plan / Moment indexing
+- historical household backfill
+- private-memory retrieval isolation
+
+**Invariant:** luvu improves retrieval and household context without silently training shared model weights on private couple data.
+
 ---
 
 ## Next operational phase
