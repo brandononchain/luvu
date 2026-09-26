@@ -48,7 +48,9 @@ Apply in order:
 13. `0013_m11_semantic_memory.sql`
 14. `0014_m11_memory_feedback.sql`
 15. `0015_m11_candidate_hardening.sql`
-16. `0016_m11_agent_quotas.sql`
+16. `0016_m11_agent_quotas.sql
+17. `0017_production_rls_hardening.sql`
+18. `0018_api_surface_hardening.sql``
 
 Then run Supabase security and performance advisors and fix every relevant finding before TestFlight.
 
