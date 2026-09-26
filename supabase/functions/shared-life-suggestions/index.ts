@@ -21,7 +21,7 @@ const outputSchema = {
           householdID: { type: "string" },
           kind: {
             type: "string",
-            enum: ["leaveSoon", "openLoop", "planTemplate", "weeklyPreview", "clarification"]
+            enum: ["leaveSoon", "openLoop", "planTemplate", "weeklyPreview", "littleMoment", "clarification"]
           },
           title: { type: "string" },
           reason: { type: "string" },
@@ -101,7 +101,13 @@ Deno.serve(async (request) => {
       return Response.json({ error: "daily_ai_limit_reached" }, { status: 429 });
     }
 
-    const [itemsResult, plansResult, memoryResult] = await Promise.all([
+    const [
+      itemsResult,
+      plansResult,
+      memoryResult,
+      settingsResult,
+      feedbackResult
+    ] = await Promise.all([
       supabase
         .from("shared_items")
         .select("id,kind,title,status,due_at,starts_at,location_name,updated_at")
@@ -119,10 +125,27 @@ Deno.serve(async (request) => {
         .select("kind,key,value,source_label,confidence")
         .eq("household_id", input.householdID)
         .eq("visibility", "shared")
-        .limit(40)
+        .limit(40),
+      supabase
+        .from("household_settings")
+        .select("little_moment_prompts,weekly_preview")
+        .eq("household_id", input.householdID)
+        .maybeSingle(),
+      supabase
+        .from("suggestion_feedback")
+        .select("suggestion_fingerprint,status")
+        .eq("household_id", input.householdID)
+        .eq("status", "dismissed")
+        .limit(50)
     ]);
 
-    if (itemsResult.error || plansResult.error || memoryResult.error) {
+    if (
+      itemsResult.error ||
+      plansResult.error ||
+      memoryResult.error ||
+      settingsResult.error ||
+      feedbackResult.error
+    ) {
       return Response.json({ error: "context_query_failed" }, { status: 500 });
     }
 
@@ -144,6 +167,9 @@ Deno.serve(async (request) => {
           "Never create commitments or take actions.",
           "Suggestions must be optional, calm, concrete, explainable, and grounded in cited context.",
           "Prioritize open loops, upcoming timing, useful clarification, and lightweight plan templates.",
+          "A littleMoment suggestion is a gentle optional prompt to notice or record a positive ordinary moment; never infer emotions or relationship quality.",
+          "Honor household settings: never return weeklyPreview if weekly_preview is false, and never return littleMoment if little_moment_prompts is false.",
+          "Avoid suggestions whose exact kind/title/reason appears in dismissed feedback.",
           "Do not repeat trivial completed work.",
           "Return no suggestion when nothing useful needs attention.",
           "The reason must explain which supplied fact caused the suggestion without exposing hidden reasoning."
@@ -154,7 +180,12 @@ Deno.serve(async (request) => {
           householdID: input.householdID,
           sharedItems: itemsResult.data ?? [],
           activePlans: plansResult.data ?? [],
-          approvedSharedMemories: memoryResult.data ?? []
+          approvedSharedMemories: memoryResult.data ?? [],
+          householdSettings: settingsResult.data ?? {
+            little_moment_prompts: true,
+            weekly_preview: true
+          },
+          dismissedFeedback: feedbackResult.data ?? []
         }),
         text: {
           format: {
