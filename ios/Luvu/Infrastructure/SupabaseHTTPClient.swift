@@ -22,6 +22,7 @@ actor SupabaseHTTPClient {
         method: String = "GET",
         body: Encodable? = nil,
         query: [URLQueryItem] = [],
+        headers: [String: String] = [:],
         response: T.Type
     ) async throws -> T {
         var components = URLComponents(
@@ -44,6 +45,10 @@ actor SupabaseHTTPClient {
 
         if let accessToken {
             request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        for (key, value) in headers {
+            request.setValue(value, forHTTPHeaderField: key)
         }
 
         if let body {
