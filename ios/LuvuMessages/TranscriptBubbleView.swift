@@ -4,9 +4,6 @@ import LuvuCore
 
 struct TranscriptBubbleView: View {
     @StateObject private var model: TranscriptBubbleModel
-    @State private var editingTitle = false
-    @State private var draftTitle = ""
-
     let fallbackTitle: String
     let onOpen: (UUID?) -> Void
     let onExpandEdit: (String) -> Void
