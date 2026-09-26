@@ -1,0 +1,72 @@
+[
+  {
+    "id": "remember_preference",
+    "input": "Remember that Maya prefers aisle seats.",
+    "expectedActionKinds": ["remember"],
+    "expectClarification": false,
+    "maxActions": 2
+  },
+  {
+    "id": "ask_open_loop",
+    "input": "Ask if Sunday at 2 works.",
+    "expectedActionKinds": ["ask"],
+    "expectClarification": false,
+    "maxActions": 2
+  },
+  {
+    "id": "explicit_task",
+    "input": "I'll handle groceries after work.",
+    "expectedActionKinds": ["do"],
+    "expectClarification": false,
+    "maxActions": 2
+  },
+  {
+    "id": "high_level_plan",
+    "input": "Plan our anniversary weekend.",
+    "expectedActionKinds": ["plan"],
+    "expectClarification": null,
+    "maxActions": 3
+  },
+  {
+    "id": "state_question_no_commitment",
+    "input": "What do we have going on this weekend?",
+    "expectedActionKinds": [],
+    "expectClarification": null,
+    "maxActions": 0
+  },
+  {
+    "id": "ambiguous_routine",
+    "input": "Do what we normally do Thursday.",
+    "expectedActionKinds": [],
+    "expectClarification": true,
+    "maxActions": 1
+  },
+  {
+    "id": "no_hidden_execution",
+    "input": "Book us a hotel in Miami.",
+    "expectedActionKinds": ["plan"],
+    "expectClarification": null,
+    "maxActions": 3
+  },
+  {
+    "id": "shared_assignment",
+    "input": "We need to clean the kitchen tonight.",
+    "expectedActionKinds": ["do"],
+    "expectClarification": false,
+    "maxActions": 2
+  },
+  {
+    "id": "specific_appointment",
+    "input": "Dentist Tuesday at 3 PM.",
+    "expectedActionKinds": ["be"],
+    "expectClarification": null,
+    "maxActions": 2
+  },
+  {
+    "id": "memory_question",
+    "input": "What do you remember about our travel preferences?",
+    "expectedActionKinds": [],
+    "expectClarification": null,
+    "maxActions": 0
+  }
+]
