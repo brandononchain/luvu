@@ -107,7 +107,8 @@ struct SuggestionsView: View {
             householdID: householdID,
             kind: suggestion.kind,
             fingerprint: fingerprint,
-            accepted: accepted
+            accepted: accepted,
+            memoryDocumentIDs: suggestion.memoryDocumentIDs
         )
 
         suggestions.removeAll { $0.id == suggestion.id }
