@@ -50,3 +50,16 @@ Product analytics must never include raw conversation capture, memory values, no
 ## Deletion
 
 Account deletion is performed server-side through an authenticated Edge Function. Household data that belongs to the remaining paired member may remain available to that member; user-owned Auth records are deleted.
+
+
+## Semantic memory
+
+M11 stores vector embeddings derived from authorized household content in the same household-scoped Supabase/Postgres security boundary.
+
+Embeddings are used for semantic retrieval only.
+
+- no cross-household vector search
+- private-to-creator memory is filtered inside retrieval
+- inferred durable memory requires human approval
+- household embeddings are not a global training corpus
+- deleting/updating explicit memory also updates its semantic representation
