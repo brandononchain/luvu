@@ -5,6 +5,7 @@ import LuvuCore
 
 final class MessagesViewController: MSMessagesAppViewController {
     private var host: UIHostingController<AnyView>?
+    private var pendingDraft: String?
 
     override var messageTintColor: UIColor? {
         UIColor(
@@ -41,7 +42,7 @@ final class MessagesViewController: MSMessagesAppViewController {
 
         return CGSize(
             width: min(size.width, 320),
-            height: min(size.height, 172)
+            height: min(size.height, 214)
         )
     }
 
@@ -76,13 +77,22 @@ final class MessagesViewController: MSMessagesAppViewController {
             )
 
         case .expanded:
+            let initialText = pendingDraft ?? ""
+            pendingDraft = nil
+
             host.rootView = AnyView(
                 MessagesRootView(
+                    initialText: initialText,
                     onSendCard: { [weak self] id, title in
-                        self?.insertLiveSharedItem(id: id, title: title)
+                        self?.insertLiveSharedItem(
+                            id: id,
+                            title: title
+                        )
                     },
                     onOpenApp: { [weak self] in
-                        self?.openMainApp(LuvuDeepLink.capture(nil).url)
+                        self?.openMainApp(
+                            LuvuDeepLink.capture(nil).url
+                        )
                     }
                 )
             )
@@ -120,6 +130,12 @@ final class MessagesViewController: MSMessagesAppViewController {
                     fallbackTitle: fallbackTitle,
                     onOpen: { [weak self] in
                         self?.openMainApp(link.url)
+                    },
+                    onExpandEdit: { [weak self] title in
+                        self?.pendingDraft = title
+                        self?.requestPresentationStyle(
+                            .expanded
+                        )
                     }
                 )
             )
