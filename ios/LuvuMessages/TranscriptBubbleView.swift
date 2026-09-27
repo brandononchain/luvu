@@ -42,6 +42,7 @@ struct TranscriptBubbleView: View {
             alignment: .topLeading
         )
         .background(LuvuBubbleTheme.ivory)
+        .environment(\.colorScheme, .light)
         .task {
             await model.runLiveRefresh()
         }
@@ -330,13 +331,11 @@ struct TranscriptBubbleView: View {
         timingText: String?
     ) -> some View {
         HStack(spacing: 8) {
-            Text("♥")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(LuvuBubbleTheme.rose)
-
-            Text("luvu")
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundStyle(LuvuBubbleTheme.cocoa)
+            Image("BrandWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 54, height: 24)
+                .accessibilityLabel("luvu")
 
             Spacer()
 
