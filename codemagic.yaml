@@ -44,55 +44,115 @@ workflows:
       vars:
         XCODE_PROJECT: ios/Luvu.xcodeproj
         XCODE_SCHEME: Luvu
+        APP_STORE_APPLE_ID: "6816571699"
       xcode: latest
     scripts:
       - name: Install XcodeGen
         script: |
           brew install xcodegen
+
       - name: Generate iMessage app icons
         script: |
           chmod +x "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
           "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
+
       - name: Generate Xcode project
         script: |
           cd "$CM_BUILD_DIR/ios"
           xcodegen generate
+
+      - name: Set unique TestFlight build number
+        script: |
+          set -euo pipefail
+          LATEST_BUILD_NUMBER="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || true)"
+          if ! [[ "$LATEST_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            LATEST_BUILD_NUMBER=0
+          fi
+          NEXT_BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
+          echo "Latest TestFlight build: $LATEST_BUILD_NUMBER"
+          echo "Next TestFlight build: $NEXT_BUILD_NUMBER"
+          cd "$CM_BUILD_DIR/ios"
+          agvtool new-version -all "$NEXT_BUILD_NUMBER"
+          echo "LUVU_BUILD_NUMBER=$NEXT_BUILD_NUMBER" >> "$CM_ENV"
+
       - name: Apply provisioning profiles
         script: |
           cd "$CM_BUILD_DIR/ios"
           xcode-project use-profiles
+
       - name: Resolve Swift packages
         script: |
           cd "$CM_BUILD_DIR/ios"
           xcodebuild -resolvePackageDependencies -project Luvu.xcodeproj -scheme Luvu
+
+      - name: Release preflight
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/ios"
+
+          echo "Main target build settings:"
+          xcodebuild -project Luvu.xcodeproj -scheme Luvu -configuration Release -showBuildSettings | grep -E 'PRODUCT_BUNDLE_IDENTIFIER|MARKETING_VERSION|CURRENT_PROJECT_VERSION|CODE_SIGN_ENTITLEMENTS|ASSETCATALOG_COMPILER_APPICON_NAME' || true
+
+          test -f "Luvu/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          test -f "LuvuMessages/Assets.xcassets/iMessage App Icon.stickersiconset/Contents.json"
+          test -f "LuvuMessages/Assets.xcassets/iMessage App Icon.stickersiconset/universal_32x24_3x.png"
+
+          test "$(sips -g pixelWidth "LuvuMessages/Assets.xcassets/iMessage App Icon.stickersiconset/universal_32x24_3x.png" | awk '/pixelWidth/{print $2}')" = "96"
+          test "$(sips -g pixelHeight "LuvuMessages/Assets.xcassets/iMessage App Icon.stickersiconset/universal_32x24_3x.png" | awk '/pixelHeight/{print $2}')" = "72"
+
       - name: Build signed IPA
         script: |
           xcode-project build-ipa --project "$CM_BUILD_DIR/$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
-      - name: Verify Messages extension icons
+
+      - name: Verify packaged IPA
         script: |
           set -euo pipefail
           IPA="$(find "$CM_BUILD_DIR/build/ios/ipa" -name '*.ipa' -print -quit)"
+          test -n "$IPA"
+
           TEST_DIR="$CM_BUILD_DIR/ipa-check"
           rm -rf "$TEST_DIR"
           mkdir -p "$TEST_DIR"
           unzip -q "$IPA" -d "$TEST_DIR"
-          APPEX="$TEST_DIR/Payload/Luvu.app/PlugIns/LuvuMessages.appex"
 
-          echo "Messages extension Info.plist:"
-          /usr/libexec/PlistBuddy -c "Print :MSMessagesExtensionStoreIconName" "$APPEX/Info.plist"
+          APP="$TEST_DIR/Payload/Luvu.app"
+          APPEX="$APP/PlugIns/LuvuMessages.appex"
+          test -d "$APP"
+          test -d "$APPEX"
 
-          echo "Packaged Messages icon resources:"
-          find "$APPEX" -type f | sort | grep -Ei 'icon|assets.car' || true
+          MAIN_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          EXT_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APPEX/Info.plist")
+          MAIN_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          EXT_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APPEX/Info.plist")
+          MAIN_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          STORE_ICON=$(/usr/libexec/PlistBuddy -c "Print :MSMessagesExtensionStoreIconName" "$APPEX/Info.plist")
+          ENCRYPTION=$(/usr/libexec/PlistBuddy -c "Print :ITSAppUsesNonExemptEncryption" "$APP/Info.plist")
 
-          if [[ ! -f "$APPEX/Assets.car" ]]; then
-            echo "ERROR: LuvuMessages.appex does not contain Assets.car"
-            exit 1
-          fi
+          echo "Main bundle: $MAIN_ID v$MAIN_VERSION ($MAIN_BUILD)"
+          echo "Messages bundle: $EXT_ID ($EXT_BUILD)"
+          echo "Messages store icon: $STORE_ICON"
+          echo "Non-exempt encryption: $ENCRYPTION"
+
+          test "$MAIN_ID" = "my.luvu.app"
+          test "$EXT_ID" = "my.luvu.app.messages"
+          test "$MAIN_VERSION" = "1.0"
+          test "$MAIN_BUILD" = "$LUVU_BUILD_NUMBER"
+          test "$EXT_BUILD" = "$LUVU_BUILD_NUMBER"
+          test "$STORE_ICON" = "iMessage App Icon"
+          test -f "$APPEX/Assets.car"
+
+          /usr/bin/codesign --verify --deep --strict --verbose=2 "$APP"
+          /usr/bin/codesign -d --entitlements :- "$APP" > "$CM_BUILD_DIR/main-entitlements.plist"
+          /usr/bin/codesign -d --entitlements :- "$APPEX" > "$CM_BUILD_DIR/messages-entitlements.plist"
+
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+      - main-entitlements.plist
+      - messages-entitlements.plist
       - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
       - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
     publishing:
       app_store_connect:
         auth: integration
