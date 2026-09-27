@@ -62,7 +62,7 @@ targets:
               - luvu
 
   LuvuMessages:
-    type: app-extension
+    type: app-extension.messages
     platform: iOS
     sources:
       - LuvuMessages
