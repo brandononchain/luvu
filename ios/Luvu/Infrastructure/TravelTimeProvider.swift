@@ -1,7 +1,8 @@
 import Foundation
-import MapKit
+@preconcurrency import MapKit
 
-protocol TravelTimeProviding: Sendable {
+@MainActor
+protocol TravelTimeProviding {
     func travelMinutes(
         from source: MKMapItem,
         to destination: MKMapItem,
@@ -9,7 +10,8 @@ protocol TravelTimeProviding: Sendable {
     ) async throws -> Int
 }
 
-actor MapKitTravelTimeProvider: TravelTimeProviding {
+@MainActor
+final class MapKitTravelTimeProvider: TravelTimeProviding {
     func travelMinutes(
         from source: MKMapItem,
         to destination: MKMapItem,
@@ -20,16 +22,29 @@ actor MapKitTravelTimeProvider: TravelTimeProviding {
         request.destination = destination
         request.transportType = transport
 
-        let response = try await MKDirections(request: request).calculate()
-        guard let route = response.routes.min(by: { $0.expectedTravelTime < $1.expectedTravelTime }) else {
+        let response = try await MKDirections(
+            request: request
+        ).calculate()
+
+        guard let route = response.routes.min(
+            by: {
+                $0.expectedTravelTime
+                    < $1.expectedTravelTime
+            }
+        ) else {
             throw TravelError.noRoute
         }
 
-        return Int(ceil(route.expectedTravelTime / 60))
+        return Int(
+            ceil(route.expectedTravelTime / 60)
+        )
     }
 
     enum TravelError: LocalizedError {
         case noRoute
-        var errorDescription: String? { "No travel route was available." }
+
+        var errorDescription: String? {
+            "No travel route was available."
+        }
     }
 }
