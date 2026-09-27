@@ -29,11 +29,11 @@ workflows:
 
   ios-testflight:
     name: luvu iOS — TestFlight
+    integrations:
+      app_store_connect: Codemagic luvu
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
-      groups:
-        - appstore_credentials
       vars:
         BUNDLE_ID: my.luvu.app
         MESSAGES_BUNDLE_ID: my.luvu.app.messages
@@ -76,8 +76,6 @@ workflows:
       - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
     publishing:
       app_store_connect:
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
