@@ -26,6 +26,10 @@ final class MessagesModel: ObservableObject {
     private var api: MessagesAPI?
     private var agentThreadID: UUID?
 
+    var isConnected: Bool {
+        api != nil
+    }
+
     init(
         initialText: String = "",
         editingItemID: UUID? = nil,
