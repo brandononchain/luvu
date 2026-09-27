@@ -30,32 +30,17 @@ struct MessagesRootView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                HStack(spacing: 7) {
-                    Text("♥")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(
-                            Color(
-                                red: 0.867,
-                                green: 0.655,
-                                blue: 0.639
-                            )
-                        )
-
-                    Text("luvu")
-                        .font(
-                            .system(
-                                size: 19,
-                                weight: .semibold,
-                                design: .rounded
-                            )
-                        )
-                }
+                Image("BrandWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 72, height: 30)
+                    .accessibilityLabel("luvu")
 
                 Spacer()
 
                 Text("shared with us")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(cocoa.opacity(0.58))
             }
 
             if model.editingItemID == nil {
@@ -123,25 +108,29 @@ struct MessagesRootView: View {
                         .font(.subheadline)
 
                     Button("Try again") {
-                        model.reset()
+                        model.reloadSession()
                     }
                 }
             }
         }
         .padding(18)
-        .background(
-            Color(
-                red: 0.988,
-                green: 0.976,
-                blue: 0.957
-            )
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(cocoa)
+        .tint(cocoa)
+        .background(ivory.ignoresSafeArea())
+        .environment(\.colorScheme, .light)
+        .task {
+            model.reloadSession()
+        }
     }
+
+    private let ivory = Color(red: 0.988, green: 0.976, blue: 0.957)
+    private let cocoa = Color(red: 0.361, green: 0.243, blue: 0.227)
 
     private var signedOut: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
-                "Open luvu once to connect this conversation to your shared life."
+                "Finish setup in luvu, then come back here. This panel will connect automatically."
             )
             .font(.system(size: 15))
 
