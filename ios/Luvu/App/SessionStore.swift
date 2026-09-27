@@ -132,7 +132,12 @@ final class SessionStore: ObservableObject {
                 .rpc("get_or_create_household_invite")
                 .execute()
                 .value
-            return rows.first
+
+            guard let invite = rows.first else {
+                throw LuvuError.missingInvite
+            }
+
+            return invite
         }
     }
 
