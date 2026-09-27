@@ -14,26 +14,38 @@ struct AppleSignInView: View {
             request.requestedScopes = [.fullName, .email]
             request.nonce = Self.sha256(nonce)
         } onCompletion: { result in
-            guard
-                case let .success(authorization) = result,
-                let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                let tokenData = credential.identityToken,
-                let idToken = String(data: tokenData, encoding: .utf8),
-                let rawNonce
-            else {
-                return
-            }
+            switch result {
+            case .success(let authorization):
+                guard
+                    let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                    let tokenData = credential.identityToken,
+                    let idToken = String(data: tokenData, encoding: .utf8),
+                    let rawNonce
+                else {
+                    session.errorMessage = "Apple sign in did not return a valid identity token. Please try again."
+                    return
+                }
 
-            Task {
-                await session.signInWithApple(
-                    idToken: idToken,
-                    nonce: rawNonce
-                )
+                Task {
+                    await session.signInWithApple(
+                        idToken: idToken,
+                        nonce: rawNonce
+                    )
+                }
+
+            case .failure(let error):
+                if let appleError = error as? ASAuthorizationError,
+                   appleError.code == .canceled {
+                    return
+                }
+
+                session.errorMessage = "Apple sign in failed: \(error.localizedDescription)"
             }
         }
         .signInWithAppleButtonStyle(.black)
-        .frame(height: 54)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .frame(height: 56)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityLabel("Continue with Apple")
     }
 
     private static func sha256(_ value: String) -> String {
@@ -51,7 +63,9 @@ struct AppleSignInView: View {
         while remaining > 0 {
             var randoms = [UInt8](repeating: 0, count: 16)
             let status = SecRandomCopyBytes(kSecRandomDefault, randoms.count, &randoms)
-            guard status == errSecSuccess else { continue }
+            guard status == errSecSuccess else {
+                return UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            }
 
             for random in randoms where remaining > 0 {
                 if random < charset.count {
@@ -60,6 +74,7 @@ struct AppleSignInView: View {
                 }
             }
         }
+
         return result
     }
 }
