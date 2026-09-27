@@ -205,13 +205,12 @@ private struct TranscriptFallbackView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("luvu")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                Image("BrandWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 54, height: 24)
+                    .accessibilityLabel("luvu")
                 Spacer()
-                Text("♡")
-                    .foregroundStyle(
-                        Color(red: 0.867, green: 0.655, blue: 0.639)
-                    )
             }
 
             Text(title)
@@ -226,8 +225,10 @@ private struct TranscriptFallbackView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(Color(red: 0.361, green: 0.243, blue: 0.227))
         .background(
             Color(red: 0.988, green: 0.976, blue: 0.957)
         )
+        .environment(\.colorScheme, .light)
     }
 }
