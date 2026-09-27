@@ -5,10 +5,31 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="$ROOT/Luvu/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
 CATALOG="$ROOT/LuvuMessages/Assets.xcassets"
 OUT="$CATALOG/iMessage App Icon.stickersiconset"
+MAIN_BRAND="$ROOT/Luvu/Assets.xcassets/BrandMark.imageset"
+MESSAGES_BRAND="$CATALOG/BrandMark.imageset"
 
 test -f "$SOURCE"
-rm -rf "$OUT"
-mkdir -p "$OUT"
+rm -rf "$OUT" "$MAIN_BRAND" "$MESSAGES_BRAND"
+mkdir -p "$OUT" "$MAIN_BRAND" "$MESSAGES_BRAND"
+
+for BRAND_DIR in "$MAIN_BRAND" "$MESSAGES_BRAND"; do
+  /usr/bin/sips -z 256 256 "$SOURCE" --out "$BRAND_DIR/brand-mark.png" >/dev/null
+  cat > "$BRAND_DIR/Contents.json" <<'JSON'
+{
+  "images": [
+    {
+      "filename": "brand-mark.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
+JSON
+done
 
 cat > "$CATALOG/Contents.json" <<'JSON'
 {
