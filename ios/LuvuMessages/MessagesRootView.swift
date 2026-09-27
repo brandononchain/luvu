@@ -43,7 +43,7 @@ struct MessagesRootView: View {
                     .foregroundStyle(cocoa.opacity(0.58))
             }
 
-            if model.editingItemID == nil {
+            if model.editingItemID == nil && model.isConnected {
                 HStack(spacing: 8) {
                     ForEach(MessagesModel.Mode.allCases, id: \.self) { mode in
                         Button(mode.rawValue) {
