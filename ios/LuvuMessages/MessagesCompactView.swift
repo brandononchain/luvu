@@ -6,9 +6,11 @@ struct MessagesCompactView: View {
     var body: some View {
         Button(action: onExpand) {
             HStack(spacing: 10) {
-                Text("luvu")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color(red: 0.361, green: 0.243, blue: 0.227))
+                Image("BrandWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 60, height: 26)
+                    .accessibilityLabel("luvu")
 
                 Text("♡")
                     .foregroundStyle(Color(red: 0.867, green: 0.655, blue: 0.639))
@@ -31,5 +33,6 @@ struct MessagesCompactView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
         .padding(.top, 10)
+        .environment(\.colorScheme, .light)
     }
 }
