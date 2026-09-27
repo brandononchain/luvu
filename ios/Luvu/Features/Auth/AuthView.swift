@@ -12,10 +12,10 @@ struct AuthView: View {
                 Spacer(minLength: 44)
 
                 VStack(spacing: 10) {
-                    Image("BrandMark")
+                    Image("BrandWordmark")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 88, height: 88)
+                        .frame(width: 150, height: 66)
                         .accessibilityHidden(true)
 
                     Text("less managing. more us.")
