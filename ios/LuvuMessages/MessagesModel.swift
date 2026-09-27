@@ -35,21 +35,34 @@ final class MessagesModel: ObservableObject {
         self.editingItemID = editingItemID
         self.mode = editingItemID == nil ? initialMode : .add
 
+        reloadSession()
+    }
+
+    func reloadSession() {
         do {
             guard let snapshot = try SharedSessionBridge.read() else {
+                api = nil
                 state = .signedOut
                 return
             }
 
             if let expiry = snapshot.expiresAt,
                expiry <= .now {
+                api = nil
                 state = .signedOut
                 return
             }
 
             api = try MessagesAPI(snapshot: snapshot)
-            state = .ready
+
+            switch state {
+            case .loading, .review, .agent:
+                break
+            default:
+                state = .ready
+            }
         } catch {
+            api = nil
             state = .error(error.localizedDescription)
         }
     }
