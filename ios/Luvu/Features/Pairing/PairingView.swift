@@ -13,10 +13,10 @@ struct PairingView: View {
             VStack(spacing: 22) {
                 Spacer(minLength: 28)
 
-                Image("BrandMark")
+                Image("BrandWordmark")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 66, height: 66)
+                    .frame(width: 132, height: 58)
                     .accessibilityHidden(true)
 
                 VStack(spacing: 8) {
