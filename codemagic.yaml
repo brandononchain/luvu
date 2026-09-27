@@ -145,6 +145,12 @@ workflows:
           /usr/bin/codesign -d --entitlements :- "$APP" > "$CM_BUILD_DIR/main-entitlements.plist"
           /usr/bin/codesign -d --entitlements :- "$APPEX" > "$CM_BUILD_DIR/messages-entitlements.plist"
 
+          echo "Verifying production capabilities..."
+          /usr/libexec/PlistBuddy -c "Print :com.apple.developer.applesignin:0" "$CM_BUILD_DIR/main-entitlements.plist" | grep -Fx "Default"
+          /usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:0" "$CM_BUILD_DIR/main-entitlements.plist" | grep -Fx "group.my.luvu.shared"
+          /usr/libexec/PlistBuddy -c "Print :com.apple.security.application-groups:0" "$CM_BUILD_DIR/messages-entitlements.plist" | grep -Fx "group.my.luvu.shared"
+          /usr/libexec/PlistBuddy -c "Print :aps-environment" "$CM_BUILD_DIR/main-entitlements.plist" | grep -Fx "production"
+
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
