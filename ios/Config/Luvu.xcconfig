@@ -1,4 +1,4 @@
-SUPABASE_URL = https://efahmncbcfwqdoruubrl.supabase.co
+SUPABASE_URL = https:/$()/efahmncbcfwqdoruubrl.supabase.co
 SUPABASE_ANON_KEY = sb_publishable_nZk7QrUAHvPwERRLKN2oCg_BDNf8FXl
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
