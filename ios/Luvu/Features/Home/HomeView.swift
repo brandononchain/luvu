@@ -55,9 +55,11 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("luvu")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(LuvuTheme.cocoa)
+                Image("BrandWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 82, height: 36)
+                    .accessibilityLabel("luvu")
 
                 Text("You + \(session.partnerName)")
                     .font(.system(size: 31, weight: .medium, design: .serif))
