@@ -1,0 +1,83 @@
+workflows:
+  ios-compile-check:
+    name: luvu iOS — Compile Check
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          xcodegen generate
+      - name: Resolve Swift packages
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          xcodebuild -resolvePackageDependencies             -project Luvu.xcodeproj             -scheme Luvu
+      - name: Compile for iOS Simulator
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          set -o pipefail
+          xcodebuild             -project Luvu.xcodeproj             -scheme Luvu             -configuration Debug             -sdk iphonesimulator             -destination 'generic/platform=iOS Simulator'             CODE_SIGNING_ALLOWED=NO             build | tee "$CM_BUILD_DIR/xcodebuild-compile.log"
+    artifacts:
+      - xcodebuild-compile.log
+      - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
+      - ~/Library/Developer/Xcode/DerivedData/**/Logs/Build/**/*
+
+  ios-testflight:
+    name: luvu iOS — TestFlight
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - appstore_credentials
+      vars:
+        BUNDLE_ID: my.luvu.app
+        MESSAGES_BUNDLE_ID: my.luvu.app.messages
+        XCODE_PROJECT: ios/Luvu.xcodeproj
+        XCODE_SCHEME: Luvu
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          xcodegen generate
+      - name: Initialize signing keychain
+        script: |
+          keychain initialize
+      - name: Fetch App Store signing files
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID"             --type IOS_APP_STORE             --create
+          app-store-connect fetch-signing-files "$MESSAGES_BUNDLE_ID"             --type IOS_APP_STORE             --create
+      - name: Add signing certificates
+        script: |
+          keychain add-certificates
+      - name: Apply provisioning profiles
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          xcode-project use-profiles
+      - name: Resolve Swift packages
+        script: |
+          cd "$CM_BUILD_DIR/ios"
+          xcodebuild -resolvePackageDependencies             -project Luvu.xcodeproj             -scheme Luvu
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa             --project "$CM_BUILD_DIR/$XCODE_PROJECT"             --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
+      - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true
+        submit_to_app_store: false
