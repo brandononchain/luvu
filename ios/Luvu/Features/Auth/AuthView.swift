@@ -8,29 +8,32 @@ struct AuthView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
-                Spacer(minLength: 56)
+            VStack(spacing: 26) {
+                Spacer(minLength: 44)
 
-                VStack(spacing: 12) {
-                    Text("luvu")
-                        .font(.system(size: 54, weight: .medium, design: .rounded))
-                        .foregroundStyle(LuvuTheme.cocoa)
+                VStack(spacing: 10) {
+                    Image("BrandMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 88, height: 88)
+                        .accessibilityHidden(true)
 
                     Text("less managing. more us.")
-                        .font(.system(size: 24, design: .serif))
+                        .font(.system(size: 27, weight: .medium, design: .serif))
                         .foregroundStyle(LuvuTheme.cocoa)
 
                     Text("A softer way to share life together.")
                         .font(.system(size: 15))
                         .foregroundStyle(LuvuTheme.textSecondary)
                 }
+                .padding(.bottom, 8)
 
-                VStack(spacing: 12) {
+                VStack(spacing: 13) {
                     AppleSignInView()
 
-                    HStack {
+                    HStack(spacing: 12) {
                         Rectangle().fill(LuvuTheme.oat).frame(height: 1)
-                        Text("or")
+                        Text("or use email")
                             .font(.caption)
                             .foregroundStyle(LuvuTheme.textSecondary)
                         Rectangle().fill(LuvuTheme.oat).frame(height: 1)
@@ -60,7 +63,7 @@ struct AuthView: View {
                             if session.isWorking {
                                 ProgressView().tint(.white)
                             }
-                            Text(createAccount ? "Create my luvu" : "Continue")
+                            Text(createAccount ? "Create account" : "Sign in")
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
@@ -69,11 +72,11 @@ struct AuthView: View {
                         .frame(height: 56)
                         .foregroundStyle(.white)
                         .background(LuvuTheme.cocoa)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .disabled(email.isEmpty || password.count < 6 || session.isWorking)
 
-                    Button(createAccount ? "I already have an account" : "I'm new to luvu") {
+                    Button(createAccount ? "Already have an account? Sign in" : "New to luvu? Create an account") {
                         createAccount.toggle()
                     }
                     .font(.system(size: 14, weight: .medium))
@@ -81,14 +84,17 @@ struct AuthView: View {
                     .frame(minHeight: 44)
                 }
 
-                Text("Your shared life stays private to the people you intentionally pair with.")
-                    .font(.system(size: 13))
+                Text("Only you and the person you intentionally pair with can access your shared luvu.")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(LuvuTheme.textSecondary)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 28)
         }
-        .background(LuvuTheme.ivory)
+        .scrollDismissesKeyboard(.interactively)
+        .background(LuvuTheme.ivory.ignoresSafeArea())
     }
 }
 
@@ -96,13 +102,14 @@ private extension View {
     func luvuField() -> some View {
         self
             .font(.system(size: 16))
+            .foregroundStyle(LuvuTheme.cocoa)
             .padding(.horizontal, 16)
-            .frame(height: 54)
-            .background(.white.opacity(0.9))
-            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .frame(height: 56)
+            .background(.white.opacity(0.94))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(LuvuTheme.oat.opacity(0.7), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(LuvuTheme.oat.opacity(0.85), lineWidth: 1)
             }
     }
 }
