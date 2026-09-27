@@ -34,9 +34,10 @@ workflows:
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: my.luvu.app
       vars:
-        BUNDLE_ID: my.luvu.app
-        MESSAGES_BUNDLE_ID: my.luvu.app.messages
         XCODE_PROJECT: ios/Luvu.xcodeproj
         XCODE_SCHEME: Luvu
       xcode: latest
@@ -48,16 +49,6 @@ workflows:
         script: |
           cd "$CM_BUILD_DIR/ios"
           xcodegen generate
-      - name: Initialize signing keychain
-        script: |
-          keychain initialize
-      - name: Fetch App Store signing files
-        script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID"             --type IOS_APP_STORE             --create
-          app-store-connect fetch-signing-files "$MESSAGES_BUNDLE_ID"             --type IOS_APP_STORE             --create
-      - name: Add signing certificates
-        script: |
-          keychain add-certificates
       - name: Apply provisioning profiles
         script: |
           cd "$CM_BUILD_DIR/ios"
