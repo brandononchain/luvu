@@ -42,6 +42,16 @@ targets:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSCalendarsFullAccessUsageDescription: "luvu can add plans you choose to your calendar."
         NSPhotoLibraryUsageDescription: "luvu can add photos you choose to your shared moments."
         NSPhotoLibraryAddUsageDescription: "luvu can save shared moments you choose."
@@ -69,10 +79,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: my.luvu.app.messages
         SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "iMessage App Icon"
     info:
       path: LuvuMessages/Info.plist
       properties:
         CFBundleDisplayName: luvu
+        MSMessagesExtensionStoreIconName: "iMessage App Icon"
+        MSSupportedPresentationContexts:
+          - MSMessagesAppPresentationContextMessages
         SUPABASE_URL: "$(SUPABASE_URL)"
         SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         NSExtension:
