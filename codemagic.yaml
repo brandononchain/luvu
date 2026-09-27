@@ -13,10 +13,6 @@ workflows:
         script: |
           chmod +x "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
           "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
-      - name: Generate iMessage app icons
-        script: |
-          chmod +x "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
-          "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
       - name: Generate Xcode project
         script: |
           cd "$CM_BUILD_DIR/ios"
@@ -24,12 +20,12 @@ workflows:
       - name: Resolve Swift packages
         script: |
           cd "$CM_BUILD_DIR/ios"
-          xcodebuild -resolvePackageDependencies             -project Luvu.xcodeproj             -scheme Luvu
+          xcodebuild -resolvePackageDependencies -project Luvu.xcodeproj -scheme Luvu
       - name: Compile for iOS Simulator
         script: |
           cd "$CM_BUILD_DIR/ios"
           set -o pipefail
-          xcodebuild             -project Luvu.xcodeproj             -scheme Luvu             -configuration Debug             -sdk iphonesimulator             -destination 'generic/platform=iOS Simulator'             CODE_SIGNING_ALLOWED=NO             build | tee "$CM_BUILD_DIR/xcodebuild-compile.log"
+          xcodebuild -project Luvu.xcodeproj -scheme Luvu -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tee "$CM_BUILD_DIR/xcodebuild-compile.log"
     artifacts:
       - xcodebuild-compile.log
       - ~/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
@@ -53,6 +49,10 @@ workflows:
       - name: Install XcodeGen
         script: |
           brew install xcodegen
+      - name: Generate iMessage app icons
+        script: |
+          chmod +x "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
+          "$CM_BUILD_DIR/ios/scripts/generate-imessage-icons.sh"
       - name: Generate Xcode project
         script: |
           cd "$CM_BUILD_DIR/ios"
@@ -64,10 +64,30 @@ workflows:
       - name: Resolve Swift packages
         script: |
           cd "$CM_BUILD_DIR/ios"
-          xcodebuild -resolvePackageDependencies             -project Luvu.xcodeproj             -scheme Luvu
+          xcodebuild -resolvePackageDependencies -project Luvu.xcodeproj -scheme Luvu
       - name: Build signed IPA
         script: |
-          xcode-project build-ipa             --project "$CM_BUILD_DIR/$XCODE_PROJECT"             --scheme "$XCODE_SCHEME"
+          xcode-project build-ipa --project "$CM_BUILD_DIR/$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+      - name: Verify Messages extension icons
+        script: |
+          set -euo pipefail
+          IPA="$(find "$CM_BUILD_DIR/build/ios/ipa" -name '*.ipa' -print -quit)"
+          TEST_DIR="$CM_BUILD_DIR/ipa-check"
+          rm -rf "$TEST_DIR"
+          mkdir -p "$TEST_DIR"
+          unzip -q "$IPA" -d "$TEST_DIR"
+          APPEX="$TEST_DIR/Payload/Luvu.app/PlugIns/LuvuMessages.appex"
+
+          echo "Messages extension Info.plist:"
+          /usr/libexec/PlistBuddy -c "Print :MSMessagesExtensionStoreIconName" "$APPEX/Info.plist"
+
+          echo "Packaged Messages icon resources:"
+          find "$APPEX" -type f | sort | grep -Ei 'icon|assets.car' || true
+
+          if [[ ! -f "$APPEX/Assets.car" ]]; then
+            echo "ERROR: LuvuMessages.appex does not contain Assets.car"
+            exit 1
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
