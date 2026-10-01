@@ -80,6 +80,49 @@ workflows:
           cd "$CM_BUILD_DIR/ios"
           xcode-project use-profiles
 
+      - name: Verify provisioning profile capabilities
+        script: |
+          set -euo pipefail
+
+          FOUND_MAIN_PROFILE=0
+          FOUND_APPLE_SIGN_IN=0
+
+          for PROFILE in "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision; do
+            [ -f "$PROFILE" ] || continue
+
+            PLIST="$(mktemp)"
+            /usr/bin/security cms -D -i "$PROFILE" > "$PLIST"
+
+            APP_ID=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:application-identifier" "$PLIST" 2>/dev/null || true)
+
+            case "$APP_ID" in
+              *.my.luvu.app)
+                FOUND_MAIN_PROFILE=1
+                echo "Checking main app profile: $PROFILE"
+                echo "application-identifier: $APP_ID"
+
+                if /usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.applesignin:0" "$PLIST" 2>/dev/null | grep -Fx "Default"; then
+                  FOUND_APPLE_SIGN_IN=1
+                fi
+                ;;
+            esac
+
+            rm -f "$PLIST"
+          done
+
+          if [ "$FOUND_MAIN_PROFILE" -ne 1 ]; then
+            echo "ERROR: No App Store provisioning profile for my.luvu.app was found."
+            exit 1
+          fi
+
+          if [ "$FOUND_APPLE_SIGN_IN" -ne 1 ]; then
+            echo "ERROR: The my.luvu.app provisioning profile does not contain the Sign in with Apple entitlement."
+            echo "Regenerate the App Store provisioning profile after enabling Sign in with Apple on the App ID, then refresh it in Codemagic."
+            exit 1
+          fi
+
+          echo "Main provisioning profile includes Sign in with Apple."
+
       - name: Resolve Swift packages
         script: |
           cd "$CM_BUILD_DIR/ios"
