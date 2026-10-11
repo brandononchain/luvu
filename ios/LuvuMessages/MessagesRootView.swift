@@ -38,7 +38,7 @@ struct MessagesRootView: View {
 
                 Spacer()
 
-                Text("shared with us")
+                Text("for the two of you")
                     .font(.caption)
                     .foregroundStyle(cocoa.opacity(0.58))
             }
@@ -130,11 +130,11 @@ struct MessagesRootView: View {
     private var signedOut: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
-                "Finish setup in luvu, then come back here. This panel will connect automatically."
+                "Open luvu once to finish connecting your shared space. Then this works right here in Messages."
             )
             .font(.system(size: 15))
 
-            Button("Open luvu", action: onOpenApp)
+            Button("Finish setup in luvu", action: onOpenApp)
                 .buttonStyle(.borderedProminent)
                 .tint(
                     Color(
@@ -152,8 +152,8 @@ struct MessagesRootView: View {
                 model.editingItemID == nil
                     ? (
                         model.mode == .ask
-                            ? "Ask luvu"
-                            : "What are we figuring out?"
+                            ? "Ask about us"
+                            : "Add to us"
                     )
                     : "Make a quick change"
             )
@@ -168,8 +168,8 @@ struct MessagesRootView: View {
             HStack(spacing: 10) {
                 TextField(
                     model.mode == .ask
-                        ? "Ask about your shared life…"
-                        : "Add something for us…",
+                        ? "What do you want to know?"
+                        : "Dinner Friday at 7, pick up Ava at 4…",
                     text: $model.text,
                     axis: .vertical
                 )
@@ -229,8 +229,8 @@ struct MessagesRootView: View {
                 model.editingItemID == nil
                     ? (
                         model.mode == .ask
-                            ? "luvu can use approved memory and current plans, but it still asks before adding anything."
-                            : "You review what luvu understood before anything is added."
+                            ? "luvu uses only the shared context you approved, and never adds anything without you."
+                            : "Natural language is enough. You confirm before luvu saves anything."
                     )
                     : "This updates the existing luvu bubble — it won’t create a duplicate."
             )
