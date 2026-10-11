@@ -136,7 +136,7 @@ struct ProposalReviewSheet: View {
         }
     }
 
-    private func assigneeLabel(_ assignee: SharedItemAssignee) -> String {
+    private func assigneeLabel(_ assignee: Assignee) -> String {
         switch assignee {
         case .me: return "For me"
         case .partner: return "For my person"
