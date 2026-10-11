@@ -3,7 +3,7 @@ import SwiftUI
 struct PairingView: View {
     @EnvironmentObject private var session: SessionStore
 
-    private enum Path {
+    private enum Path: Equatable {
         case start
         case join
     }
