@@ -9,92 +9,46 @@ struct MemoriesView: View {
     @State private var editingMemory: SharedMemory?
     @State private var showingNewMemory = false
     @State private var resolvingCandidateID: UUID?
+    @State private var loading = false
 
     private let repository = SharedLifeRepository()
     private let memoryEngine = MemoryEngineService()
 
     var body: some View {
         NavigationStack {
-            List {
-                if !candidates.isEmpty {
-                    Section {
-                        ForEach(candidates) { candidate in
-                            candidateCard(candidate)
-                        }
-                    } header: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("luvu noticed")
-                                .textCase(nil)
+            LuvuPage {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .top) {
+                        LuvuSectionHeader(
+                            title: "Memories",
+                            detail: "Only the things you choose to let luvu remember."
+                        )
 
-                            Text("Nothing is remembered until you approve it.")
-                                .font(.caption2)
-                                .foregroundStyle(LuvuTheme.textSecondary)
-                                .textCase(nil)
-                        }
-                    }
-                }
+                        Spacer()
 
-                Section("Remembered") {
-                    ForEach(memories) { memory in
                         Button {
-                            editingMemory = memory
+                            showingNewMemory = true
                         } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(memory.key)
-                                        .font(.headline)
-                                        .foregroundStyle(LuvuTheme.cocoa)
-
-                                    Spacer()
-
-                                    Text(memory.kind.rawValue.capitalized)
-                                        .font(.caption)
-                                        .foregroundStyle(LuvuTheme.mauve)
-                                }
-
-                                Text(memory.value)
-                                    .foregroundStyle(LuvuTheme.cocoa)
-
-                                if let source = memory.sourceLabel {
-                                    Text("Why luvu knows this: \(source)")
-                                        .font(.caption2)
-                                        .foregroundStyle(
-                                            LuvuTheme.textSecondary
-                                        )
-                                }
-                            }
-                            .padding(.vertical, 4)
+                            Image(systemName: "plus")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(LuvuTheme.cocoa)
+                                .frame(width: 44, height: 44)
+                                .background(LuvuTheme.oat.opacity(0.58))
+                                .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Add memory")
                     }
-                    .onDelete { offsets in
-                        Task { await delete(offsets) }
+                    .padding(.top, 18)
+
+                    if !candidates.isEmpty {
+                        candidateSection
                     }
+
+                    rememberedSection
                 }
             }
-            .overlay {
-                if memories.isEmpty && candidates.isEmpty {
-                    ContentUnavailableView(
-                        "Shared memory grows with you",
-                        systemImage: "sparkles",
-                        description: Text(
-                            "Approved preferences, routines, places, and decisions can live here."
-                        )
-                    )
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(LuvuTheme.ivory)
-            .navigationTitle("Memories")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingNewMemory = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .task { await load() }
             .refreshable { await load() }
             .onChange(of: session.sharedLifeRevision) { _, _ in
@@ -104,6 +58,7 @@ struct MemoriesView: View {
                 MemoryEditor(memory: memory) {
                     await load()
                 }
+                .environmentObject(session)
             }
             .sheet(isPresented: $showingNewMemory) {
                 MemoryEditor(memory: nil) {
@@ -114,96 +69,176 @@ struct MemoriesView: View {
         }
     }
 
-    private func candidateCard(
-        _ candidate: MemoryCandidate
-    ) -> some View {
+    private var candidateSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(
-                    candidate.kind.rawValue.capitalized,
-                    systemImage: "sparkles"
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(LuvuTheme.mauve)
+            LuvuSectionHeader(
+                title: "luvu noticed",
+                detail: "Nothing becomes memory until you approve it."
+            )
 
-                Spacer()
-
-                Text("\(Int(candidate.confidence * 100))%")
-                    .font(.caption2)
-                    .foregroundStyle(LuvuTheme.textSecondary)
-            }
-
-            Text(candidate.key)
-                .font(.headline)
-                .foregroundStyle(LuvuTheme.cocoa)
-
-            Text(candidate.value)
-                .font(.subheadline)
-                .foregroundStyle(LuvuTheme.cocoa)
-
-            if let reason = candidate.sourceLabel {
-                Text("Why luvu noticed this: \(reason)")
-                    .font(.caption2)
-                    .foregroundStyle(LuvuTheme.textSecondary)
-            }
-
-            HStack(spacing: 8) {
-                Button("Not now") {
-                    Task {
-                        await resolve(
-                            candidate,
-                            accept: false
-                        )
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(resolvingCandidateID == candidate.id)
-
-                Button {
-                    Task {
-                        await resolve(
-                            candidate,
-                            accept: true
-                        )
-                    }
-                } label: {
-                    if resolvingCandidateID == candidate.id {
-                        ProgressView()
-                            .tint(.white)
-                    } else {
-                        Label(
-                            "Remember this",
-                            systemImage: "heart"
-                        )
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LuvuTheme.cocoa)
-                .disabled(resolvingCandidateID != nil)
+            ForEach(candidates) { candidate in
+                candidateCard(candidate)
             }
         }
-        .padding(.vertical, 6)
+    }
+
+    private var rememberedSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LuvuSectionHeader(
+                title: "Remembered",
+                detail: memories.isEmpty ? nil : "\(memories.count) approved"
+            )
+
+            if loading && memories.isEmpty {
+                ProgressView()
+                    .tint(LuvuTheme.cocoa)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 28)
+            } else if memories.isEmpty {
+                LuvuEmptyState(
+                    icon: "sparkles",
+                    title: "Memory grows with you.",
+                    message: "Save preferences, routines, places, decisions, or anything that helps luvu understand the two of you."
+                )
+            } else {
+                ForEach(memories) { memory in
+                    Button {
+                        editingMemory = memory
+                    } label: {
+                        memoryCard(memory)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Edit") {
+                            editingMemory = memory
+                        }
+
+                        Button("Delete", role: .destructive) {
+                            Task { await delete(memory) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func memoryCard(_ memory: SharedMemory) -> some View {
+        LuvuCard(padding: 16) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(memory.key)
+                        .font(.system(size: 16.5, weight: .semibold))
+                        .foregroundStyle(LuvuTheme.cocoa)
+                        .multilineTextAlignment(.leading)
+
+                    Spacer()
+
+                    Text(memory.kind.rawValue.capitalized)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(LuvuTheme.mauve)
+                }
+
+                Text(memory.value)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(LuvuTheme.cocoa)
+                    .multilineTextAlignment(.leading)
+
+                if let source = memory.sourceLabel, !source.isEmpty {
+                    Label(source, systemImage: "info.circle")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                }
+
+                if memory.visibility == .privateToCreator {
+                    Label("Private to you", systemImage: "lock")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    private func candidateCard(_ candidate: MemoryCandidate) -> some View {
+        LuvuCard(padding: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(
+                        candidate.kind.rawValue.capitalized,
+                        systemImage: "sparkles"
+                    )
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.mauve)
+
+                    Spacer()
+
+                    Text("\(Int(candidate.confidence * 100))% confident")
+                        .font(.system(size: 11))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                }
+
+                Text(candidate.key)
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.cocoa)
+
+                Text(candidate.value)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(LuvuTheme.cocoa)
+
+                if let reason = candidate.sourceLabel, !reason.isEmpty {
+                    Text("Why luvu noticed this: \(reason)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                }
+
+                HStack(spacing: 10) {
+                    Button("Not now") {
+                        Task { await resolve(candidate, accept: false) }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.cocoa)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(LuvuTheme.oat.opacity(0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .disabled(resolvingCandidateID != nil)
+
+                    Button {
+                        Task { await resolve(candidate, accept: true) }
+                    } label: {
+                        Group {
+                            if resolvingCandidateID == candidate.id {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("Remember")
+                            }
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(LuvuTheme.cocoa)
+                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(resolvingCandidateID != nil)
+                }
+            }
+        }
     }
 
     private func load() async {
         guard let householdID = session.householdID else { return }
+        loading = true
+        defer { loading = false }
 
-        async let loadedMemories =
-            try? repository.memories(householdID: householdID)
-
-        async let loadedCandidates =
-            try? memoryEngine.pendingCandidates(
-                householdID: householdID
-            )
+        async let loadedMemories = try? repository.memories(householdID: householdID)
+        async let loadedCandidates = try? memoryEngine.pendingCandidates(householdID: householdID)
 
         memories = await loadedMemories ?? []
         candidates = await loadedCandidates ?? []
     }
 
-    private func resolve(
-        _ candidate: MemoryCandidate,
-        accept: Bool
-    ) async {
+    private func resolve(_ candidate: MemoryCandidate, accept: Bool) async {
         resolvingCandidateID = candidate.id
         defer { resolvingCandidateID = nil }
 
@@ -213,17 +248,18 @@ struct MemoriesView: View {
                 accept: accept
             )
             await load()
-        } catch {}
+        } catch {
+            session.errorMessage = "Couldn’t update that memory. \(error.localizedDescription)"
+        }
     }
 
-    private func delete(_ offsets: IndexSet) async {
-        let selected = offsets.map { memories[$0] }
-
-        for memory in selected {
-            try? await repository.deleteMemory(id: memory.id)
+    private func delete(_ memory: SharedMemory) async {
+        do {
+            try await repository.deleteMemory(id: memory.id)
+            await load()
+        } catch {
+            session.errorMessage = "Couldn’t delete that memory. \(error.localizedDescription)"
         }
-
-        await load()
     }
 }
 
@@ -237,6 +273,7 @@ private struct MemoryEditor: View {
     @State private var key: String
     @State private var value: String
     @State private var visibility: MemoryVisibility
+    @State private var saving = false
 
     private let repository = SharedLifeRepository()
 
@@ -248,99 +285,91 @@ private struct MemoryEditor: View {
         self.onSaved = onSaved
         _key = State(initialValue: memory?.key ?? "")
         _value = State(initialValue: memory?.value ?? "")
-        _visibility = State(
-            initialValue: memory?.visibility ?? .shared
-        )
+        _visibility = State(initialValue: memory?.visibility ?? .shared)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField(
-                    "What should luvu remember?",
-                    text: $key
-                )
+                Section {
+                    TextField("What should luvu remember?", text: $key)
 
-                TextField(
-                    "Detail",
-                    text: $value,
-                    axis: .vertical
-                )
-                .lineLimit(2...6)
+                    TextField("Add the detail", text: $value, axis: .vertical)
+                        .lineLimit(2...6)
+                }
 
-                Picker(
-                    "Visibility",
-                    selection: $visibility
-                ) {
-                    Text("Shared")
-                        .tag(MemoryVisibility.shared)
+                Section("Who can see this?") {
+                    Picker("Visibility", selection: $visibility) {
+                        Text("Shared with us")
+                            .tag(MemoryVisibility.shared)
 
-                    Text("Private to me")
-                        .tag(
-                            MemoryVisibility.privateToCreator
-                        )
+                        Text("Private to me")
+                            .tag(MemoryVisibility.privateToCreator)
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
 
                 if let source = memory?.sourceLabel {
-                    Text("Why luvu knows this: \(source)")
-                        .font(.caption)
-                        .foregroundStyle(
-                            LuvuTheme.textSecondary
-                        )
+                    Section("Why luvu knows this") {
+                        Text(source)
+                            .font(.system(size: 13))
+                            .foregroundStyle(LuvuTheme.textSecondary)
+                    }
                 }
             }
-            .navigationTitle(
-                memory == nil
-                    ? "Remember"
-                    : "Edit memory"
-            )
+            .scrollContentBackground(.hidden)
+            .background(LuvuTheme.ivory)
+            .navigationTitle(memory == nil ? "New memory" : "Edit memory")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(
-                    placement: .cancellationAction
-                ) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
 
-                ToolbarItem(
-                    placement: .confirmationAction
-                ) {
-                    Button("Save") {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
                         Task { await save() }
+                    } label: {
+                        if saving {
+                            ProgressView()
+                        } else {
+                            Text("Save")
+                        }
                     }
-                    .disabled(
-                        key.trimmingCharacters(
-                            in: .whitespacesAndNewlines
-                        ).isEmpty
-                        || value.trimmingCharacters(
-                            in: .whitespacesAndNewlines
-                        ).isEmpty
-                    )
+                    .disabled(!formIsValid || saving)
                 }
             }
         }
     }
 
+    private var formIsValid: Bool {
+        !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private func save() async {
+        guard formIsValid else { return }
+        saving = true
+        defer { saving = false }
+
         do {
             if let memory {
                 try await repository.updateMemory(
                     id: memory.id,
-                    key: key,
-                    value: value,
+                    key: key.trimmingCharacters(in: .whitespacesAndNewlines),
+                    value: value.trimmingCharacters(in: .whitespacesAndNewlines),
                     visibility: visibility
                 )
             } else if
                 let householdID = session.householdID,
-                let userID =
-                    SupabaseProvider.client.auth.currentUser?.id {
+                let userID = SupabaseProvider.client.auth.currentUser?.id {
                 try await repository.createMemory(
                     SharedMemory(
                         householdID: householdID,
                         kind: .fact,
-                        key: key,
-                        value: value,
+                        key: key.trimmingCharacters(in: .whitespacesAndNewlines),
+                        value: value.trimmingCharacters(in: .whitespacesAndNewlines),
                         visibility: visibility,
                         sourceLabel: "Added by you",
                         createdBy: userID
@@ -350,6 +379,8 @@ private struct MemoryEditor: View {
 
             await onSaved()
             dismiss()
-        } catch {}
+        } catch {
+            session.errorMessage = "Couldn’t save that memory. \(error.localizedDescription)"
+        }
     }
 }
