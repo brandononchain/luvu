@@ -19,6 +19,7 @@ final class SessionStore: ObservableObject {
     @Published var proposals: [SharedItemProposal] = []
     @Published var isWorking = false
     @Published var errorMessage: String?
+    @Published var noticeMessage: String?
     @Published var deepLinkedItemID: UUID?
     @Published var deepLinkedPlanID: UUID?
     @Published var sharedLifeRevision = 0
@@ -50,18 +51,31 @@ final class SessionStore: ObservableObject {
     }
 
     func signIn(email: String, password: String) async {
+        errorMessage = nil
+        noticeMessage = nil
+
         await perform {
             try await supabase.auth.signIn(email: email, password: password)
         }
     }
 
     func signUp(email: String, password: String) async {
+        errorMessage = nil
+        noticeMessage = nil
+
         await perform {
-            try await supabase.auth.signUp(email: email, password: password)
+            _ = try await supabase.auth.signUp(email: email, password: password)
+        }
+
+        if errorMessage == nil && supabase.auth.currentSession == nil {
+            noticeMessage = "Check your email to confirm your account, then come back to luvu and sign in."
         }
     }
 
     func signInWithApple(idToken: String, nonce: String) async {
+        errorMessage = nil
+        noticeMessage = nil
+
         await perform {
             _ = try await supabase.auth.signInWithIdToken(
                 credentials: OpenIDConnectCredentials(
@@ -634,7 +648,7 @@ final class SessionStore: ObservableObject {
         do {
             try await operation()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = friendlyMessage(for: error)
         }
     }
 
@@ -645,9 +659,40 @@ final class SessionStore: ObservableObject {
         do {
             return try await operation()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = friendlyMessage(for: error)
             return nil
         }
+    }
+
+    private func friendlyMessage(for error: Error) -> String {
+        let raw = error.localizedDescription
+        let lower = raw.lowercased()
+
+        if lower.contains("invalid login credentials") || lower.contains("invalid credentials") {
+            return "That email and password don’t match. Try again."
+        }
+
+        if lower.contains("email not confirmed") {
+            return "Confirm your email first, then come back and sign in."
+        }
+
+        if lower.contains("user already registered") || lower.contains("already been registered") {
+            return "That email already has a luvu account. Try signing in instead."
+        }
+
+        if lower.contains("network") || lower.contains("offline") || lower.contains("internet") {
+            return "luvu couldn’t reach the internet. Check your connection and try again."
+        }
+
+        if lower.contains("rate limit") || lower.contains("too many requests") {
+            return "Too many attempts in a short time. Give it a moment and try again."
+        }
+
+        if lower.contains("apple") || lower.contains("id token") || lower.contains("nonce") {
+            return "Apple sign in couldn’t be completed. Try again, or use email while we reconnect Apple."
+        }
+
+        return raw
     }
 }
 
