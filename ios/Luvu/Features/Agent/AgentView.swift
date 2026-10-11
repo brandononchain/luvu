@@ -20,7 +20,7 @@ struct AgentView: View {
     @State private var messages: [AgentChatMessage] = [
         AgentChatMessage(
             role: .luvu,
-            text: "What are we figuring out?"
+            text: "What can I help the two of you figure out?"
         )
     ]
     @State private var draft = ""
@@ -94,9 +94,11 @@ struct AgentView: View {
 
     private var intro: some View {
         VStack(spacing: 5) {
-            Text("♡")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(LuvuTheme.dustyRose)
+            Image("BrandWordmark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 72, height: 28)
+                .accessibilityLabel("luvu")
 
             Text("less managing. more us.")
                 .font(.system(size: 13))
@@ -154,7 +156,7 @@ struct AgentView: View {
     ) -> some View {
         if !turn.proposedActions.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("luvu can add")
+                Text("Ready to add")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(LuvuTheme.textSecondary)
 
@@ -237,7 +239,7 @@ struct AgentView: View {
             ProgressView()
                 .controlSize(.small)
 
-            Text("thinking with what luvu knows…")
+            Text("Looking at your shared context…")
                 .font(.caption)
                 .foregroundStyle(LuvuTheme.textSecondary)
 
@@ -249,7 +251,7 @@ struct AgentView: View {
     private var composer: some View {
         HStack(spacing: 10) {
             TextField(
-                "Ask luvu…",
+                "Ask about plans, timing, memories…",
                 text: $draft,
                 axis: .vertical
             )
