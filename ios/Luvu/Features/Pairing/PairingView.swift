@@ -3,62 +3,51 @@ import SwiftUI
 struct PairingView: View {
     @EnvironmentObject private var session: SessionStore
 
+    private enum Path {
+        case start
+        case join
+    }
+
     @State private var displayName = ""
     @State private var inviteCode = ""
     @State private var generatedInvite: HouseholdInviteRow?
-    @State private var joining = false
+    @State private var path: Path?
+    @FocusState private var focusedField: Field?
+
+    private enum Field {
+        case name
+        case code
+    }
 
     var body: some View {
-        ScrollView {
+        LuvuPage {
             VStack(spacing: 22) {
-                Spacer(minLength: 28)
-
                 Image("BrandWordmark")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 132, height: 58)
-                    .accessibilityHidden(true)
-
-                VStack(spacing: 8) {
-                    Text(generatedInvite == nil ? "Connect with your person." : "Send this to your person.")
-                        .font(.system(size: 31, weight: .medium, design: .serif))
-                        .foregroundStyle(LuvuTheme.cocoa)
-                        .multilineTextAlignment(.center)
-
-                    Text(
-                        generatedInvite == nil
-                            ? "One of you starts the shared luvu. The other joins with the invite code."
-                            : "They open luvu, choose “I have an invite code,” and enter the code below."
-                    )
-                    .font(.system(size: 15))
-                    .foregroundStyle(LuvuTheme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 4)
-                }
+                    .frame(width: 118, height: 50)
+                    .accessibilityLabel("luvu")
+                    .padding(.top, 30)
 
                 if let generatedInvite {
-                    inviteCard(generatedInvite)
+                    inviteFlow(generatedInvite)
                 } else {
-                    setupCard
+                    setupFlow
                 }
 
                 Button("Sign out") {
                     Task { await session.signOut() }
                 }
-                .font(.system(size: 13))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(LuvuTheme.textSecondary)
                 .frame(minHeight: 44)
-
-                Spacer(minLength: 24)
             }
-            .padding(.horizontal, 24)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(LuvuTheme.ivory.ignoresSafeArea())
         .task {
-            if generatedInvite == nil {
-                generatedInvite = await session.currentOrCreateInvite()
-            }
+            // Recover an invite only when this account already owns an
+            // unfinished household. Never create one just by opening onboarding.
+            guard session.householdID != nil, generatedInvite == nil else { return }
+            generatedInvite = await session.currentOrCreateInvite()
         }
         .task(id: generatedInvite?.inviteCode) {
             guard generatedInvite != nil else { return }
@@ -70,160 +59,266 @@ struct PairingView: View {
         }
     }
 
-    private var setupCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("What should luvu call you?")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(LuvuTheme.cocoa)
+    private var setupFlow: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 8) {
+                Text("Bring your shared life together.")
+                    .font(.system(size: 31, weight: .medium, design: .serif))
+                    .foregroundStyle(LuvuTheme.cocoa)
+                    .multilineTextAlignment(.center)
 
-            TextField("First name", text: $displayName)
-                .textContentType(.givenName)
-                .textInputAutocapitalization(.words)
-                .luvuPairField()
+                Text(
+                    path == nil
+                        ? "One of you starts a luvu. The other joins it with one private invite code."
+                        : path == .start
+                            ? "Start the space you and your person will share."
+                            : "Use the invite code your person sent you."
+                )
+                .font(.system(size: 15))
+                .foregroundStyle(LuvuTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 8)
+            }
 
-            if joining {
-                Text("Invite code")
+            if path == nil {
+                choiceCards
+            } else {
+                detailsCard
+            }
+        }
+    }
+
+    private var choiceCards: some View {
+        VStack(spacing: 12) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    path = .start
+                }
+            } label: {
+                onboardingChoice(
+                    icon: "heart",
+                    title: "Start our luvu",
+                    detail: "I’m setting us up and will send the invite."
+                )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    path = .join
+                }
+            } label: {
+                onboardingChoice(
+                    icon: "link",
+                    title: "Join our luvu",
+                    detail: "My person already sent me an invite code."
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func onboardingChoice(
+        icon: String,
+        title: String,
+        detail: String
+    ) -> some View {
+        LuvuCard {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(LuvuTheme.mauve)
+                    .frame(width: 42, height: 42)
+                    .background(LuvuTheme.oat.opacity(0.58))
+                    .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(LuvuTheme.cocoa)
+
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.mauve)
+            }
+        }
+    }
+
+    private var detailsCard: some View {
+        LuvuCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("What should luvu call you?")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(LuvuTheme.cocoa)
-                    .padding(.top, 4)
 
-                TextField("8-character code", text: $inviteCode)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .luvuPairField()
+                TextField("First name", text: $displayName)
+                    .textContentType(.givenName)
+                    .textInputAutocapitalization(.words)
+                    .focused($focusedField, equals: .name)
+                    .submitLabel(path == .join ? .next : .done)
+                    .onSubmit {
+                        if path == .join {
+                            focusedField = .code
+                        } else {
+                            startHousehold()
+                        }
+                    }
+                    .luvuInput()
 
-                Button {
-                    Task {
-                        await session.acceptInvite(
-                            code: inviteCode.trimmingCharacters(in: .whitespacesAndNewlines),
-                            displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if path == .join {
+                    Text("Invite code")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(LuvuTheme.cocoa)
+                        .padding(.top, 2)
+
+                    TextField("8-character code", text: $inviteCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .focused($focusedField, equals: .code)
+                        .submitLabel(.go)
+                        .onSubmit { joinHousehold() }
+                        .luvuInput()
+
+                    Button(action: joinHousehold) {
+                        LuvuPrimaryButtonLabel(
+                            title: "Join our luvu",
+                            icon: "heart.fill",
+                            loading: session.isWorking
                         )
                     }
-                } label: {
-                    actionLabel("Join our luvu", icon: "heart.fill")
-                }
-                .disabled(
-                    displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                    inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                    session.isWorking
-                )
-
-                Button("I’m starting our luvu instead") {
-                    joining = false
-                    inviteCode = ""
-                }
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(LuvuTheme.cocoa)
-                .frame(maxWidth: .infinity, minHeight: 44)
-
-            } else {
-                Button {
-                    Task {
-                        generatedInvite = await session.createHousehold(
-                            displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .buttonStyle(.plain)
+                    .disabled(!joinFormIsValid || session.isWorking)
+                } else {
+                    Button(action: startHousehold) {
+                        LuvuPrimaryButtonLabel(
+                            title: "Create our luvu",
+                            icon: "heart",
+                            loading: session.isWorking
                         )
                     }
-                } label: {
-                    actionLabel("Start our luvu", icon: "heart")
+                    .buttonStyle(.plain)
+                    .disabled(cleanName.isEmpty || session.isWorking)
                 }
-                .disabled(
-                    displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                    session.isWorking
-                )
 
-                Button {
-                    joining = true
-                } label: {
-                    HStack {
-                        Text("I have an invite code")
-                        Spacer()
-                        Image(systemName: "arrow.right")
+                Button("Choose a different option") {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        path = nil
+                        inviteCode = ""
+                        focusedField = nil
                     }
-                    .font(.system(size: 16, weight: .semibold))
-                    .padding(.horizontal, 18)
-                    .frame(height: 54)
-                    .foregroundStyle(LuvuTheme.cocoa)
-                    .background(LuvuTheme.oat.opacity(0.72))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-            }
-        }
-        .padding(18)
-        .background(.white.opacity(0.72))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private func inviteCard(_ invite: HouseholdInviteRow) -> some View {
-        VStack(spacing: 16) {
-            Text("Your invite code")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(LuvuTheme.textSecondary)
-
-            Text(invite.inviteCode)
-                .font(.system(size: 29, weight: .semibold, design: .monospaced))
-                .tracking(5)
-                .foregroundStyle(LuvuTheme.cocoa)
-                .textSelection(.enabled)
-
-            ShareLink(
-                item: "Join our luvu\nInvite code: \(invite.inviteCode)"
-            ) {
-                Label("Share invite", systemImage: "square.and.arrow.up")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(LuvuTheme.cocoa)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .frame(maxWidth: .infinity, minHeight: 42)
             }
+        }
+    }
 
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(LuvuTheme.cocoa)
-                Text("Waiting for your person to join…")
-                    .font(.system(size: 13))
+    private func inviteFlow(_ invite: HouseholdInviteRow) -> some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 8) {
+                Text("One more person.")
+                    .font(.system(size: 31, weight: .medium, design: .serif))
+                    .foregroundStyle(LuvuTheme.cocoa)
+
+                Text("Send this private code to your person. luvu will connect automatically when they join.")
+                    .font(.system(size: 15))
                     .foregroundStyle(LuvuTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
             }
-            .padding(.top, 2)
+
+            LuvuCard(padding: 20) {
+                VStack(spacing: 18) {
+                    Text("Invite code")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+
+                    Text(invite.inviteCode)
+                        .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                        .tracking(5)
+                        .foregroundStyle(LuvuTheme.cocoa)
+                        .textSelection(.enabled)
+
+                    ShareLink(
+                        item: "Join me on luvu\nInvite code: \(invite.inviteCode)"
+                    ) {
+                        HStack {
+                            Image(systemName: "square.and.arrow.up")
+                            Text("Share invite")
+                            Spacer()
+                        }
+                        .font(.system(size: 16, weight: .semibold))
+                        .padding(.horizontal, 20)
+                        .frame(height: 56)
+                        .background(LuvuTheme.cocoa)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(LuvuTheme.cocoa)
+
+                        Text("Waiting for your person…")
+                            .font(.system(size: 13))
+                            .foregroundStyle(LuvuTheme.textSecondary)
+                    }
+
+                    Button("Check connection") {
+                        Task { try? await session.refreshHousehold() }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(LuvuTheme.cocoa)
+                    .frame(minHeight: 44)
+                }
+            }
         }
-        .padding(20)
-        .background(.white.opacity(0.86))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private func actionLabel(_ title: String, icon: String) -> some View {
-        HStack {
-            Image(systemName: icon)
-            Text(title)
-            Spacer()
-            if session.isWorking {
-                ProgressView().tint(.white)
-            } else {
-                Image(systemName: "arrow.right")
-            }
-        }
-        .font(.system(size: 16, weight: .semibold))
-        .padding(.horizontal, 18)
-        .frame(height: 56)
-        .background(LuvuTheme.cocoa)
-        .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    private var cleanName: String {
+        displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-}
 
-private extension View {
-    func luvuPairField() -> some View {
-        self
-            .font(.system(size: 16))
-            .foregroundStyle(LuvuTheme.cocoa)
-            .padding(.horizontal, 16)
-            .frame(height: 56)
-            .background(.white.opacity(0.96))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(LuvuTheme.oat.opacity(0.9), lineWidth: 1)
-            }
+    private var cleanCode: String {
+        inviteCode
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+    }
+
+    private var joinFormIsValid: Bool {
+        !cleanName.isEmpty && cleanCode.count == 8
+    }
+
+    private func startHousehold() {
+        guard !cleanName.isEmpty, !session.isWorking else { return }
+        focusedField = nil
+
+        Task {
+            generatedInvite = await session.createHousehold(
+                displayName: cleanName
+            )
+        }
+    }
+
+    private func joinHousehold() {
+        guard joinFormIsValid, !session.isWorking else { return }
+        focusedField = nil
+
+        Task {
+            await session.acceptInvite(
+                code: cleanCode,
+                displayName: cleanName
+            )
+        }
     }
 }
