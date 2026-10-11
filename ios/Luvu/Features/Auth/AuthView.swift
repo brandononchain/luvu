@@ -3,7 +3,7 @@ import SwiftUI
 struct AuthView: View {
     @EnvironmentObject private var session: SessionStore
 
-    private enum Mode {
+    private enum Mode: Equatable {
         case signIn
         case create
     }
