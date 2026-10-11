@@ -9,15 +9,16 @@ struct MessagesCompactView: View {
                 Image("BrandWordmark")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 60, height: 26)
+                    .frame(width: 58, height: 25)
                     .accessibilityLabel("luvu")
 
-                Text("♡")
-                    .foregroundStyle(Color(red: 0.867, green: 0.655, blue: 0.639))
+                Rectangle()
+                    .fill(Color(red: 0.867, green: 0.655, blue: 0.639))
+                    .frame(width: 1, height: 22)
 
-                Text("Add to us…")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Color(red: 0.47, green: 0.40, blue: 0.38))
+                Text("Add to us")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color(red: 0.361, green: 0.243, blue: 0.227))
 
                 Spacer()
 
@@ -29,6 +30,10 @@ struct MessagesCompactView: View {
             .frame(height: 52)
             .background(Color(red: 0.988, green: 0.976, blue: 0.957))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color(red: 0.918, green: 0.875, blue: 0.831).opacity(0.8), lineWidth: 1)
+            }
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 12)
