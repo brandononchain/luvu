@@ -21,7 +21,11 @@ struct HomeView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
-                try? await session.refreshHousehold()
+                do {
+                    try await session.refreshHousehold()
+                } catch {
+                    session.errorMessage = "Couldn’t refresh your shared luvu. \(error.localizedDescription)"
+                }
             }
             .sheet(isPresented: $showingAgent) {
                 AgentView()
@@ -53,7 +57,13 @@ struct HomeView: View {
 
                 Menu {
                     Button("Refresh") {
-                        Task { try? await session.refreshHousehold() }
+                        Task {
+                            do {
+                                try await session.refreshHousehold()
+                            } catch {
+                                session.errorMessage = "Couldn’t refresh your shared luvu. \(error.localizedDescription)"
+                            }
+                        }
                     }
 
                     Button("Sign out", role: .destructive) {
