@@ -27,7 +27,7 @@ struct RootView: View {
             session.handle(url: url)
         }
         .alert(
-            "luvu couldn’t do that",
+            "Something went wrong",
             isPresented: Binding(
                 get: { session.errorMessage != nil },
                 set: { if !$0 { session.errorMessage = nil } }
@@ -38,13 +38,13 @@ struct RootView: View {
             Text(session.errorMessage ?? "")
         }
         .alert(
-            "Almost there",
+            "One more thing",
             isPresented: Binding(
                 get: { session.noticeMessage != nil },
                 set: { if !$0 { session.noticeMessage = nil } }
             )
         ) {
-            Button("Got it", role: .cancel) { session.noticeMessage = nil }
+            Button("OK", role: .cancel) { session.noticeMessage = nil }
         } message: {
             Text(session.noticeMessage ?? "")
         }
