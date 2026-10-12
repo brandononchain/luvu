@@ -95,7 +95,7 @@ final class MessagesModel: ObservableObject {
         }
 
         do {
-            switch mode {
+            switch inferredMode(for: clean) {
             case .add:
                 let proposals = try await api.extract(text: clean)
                 state = .review(proposals)
@@ -170,5 +170,26 @@ final class MessagesModel: ObservableObject {
     func reset() {
         text = ""
         state = api == nil ? .signedOut : .ready
+    }
+
+    private func inferredMode(for text: String) -> Mode {
+        guard editingItemID == nil else { return .add }
+
+        let normalized = text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
+        let questionStarters = [
+            "what ", "when ", "where ", "who ", "why ", "how ",
+            "which ", "did we ", "do we ", "are we ", "is there ",
+            "have we ", "what's ", "when's ", "where's ", "who's "
+        ]
+
+        if normalized.hasSuffix("?") ||
+            questionStarters.contains(where: { normalized.hasPrefix($0) }) {
+            return .ask
+        }
+
+        return .add
     }
 }
