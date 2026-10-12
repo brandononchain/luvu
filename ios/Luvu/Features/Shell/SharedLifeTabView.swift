@@ -123,6 +123,7 @@ private struct DeepLinkedPlanView: View {
     let planID: UUID
 
     @State private var plan: Plan?
+    @State private var loadFailed = false
     private let repository = SharedLifeRepository()
 
     var body: some View {
@@ -131,8 +132,15 @@ private struct DeepLinkedPlanView: View {
                 if let plan {
                     PlanDetailView(plan: plan)
                         .environmentObject(session)
+                } else if loadFailed {
+                    ContentUnavailableView(
+                        "Plan unavailable",
+                        systemImage: "calendar.badge.exclamationmark",
+                        description: Text("This plan may have been removed or couldn’t be loaded.")
+                    )
                 } else {
                     ProgressView()
+                        .tint(LuvuTheme.cocoa)
                 }
             }
             .toolbar {
@@ -145,9 +153,18 @@ private struct DeepLinkedPlanView: View {
     }
 
     private func load() async {
-        guard let householdID = session.householdID else { return }
-        if let plans = try? await repository.plans(householdID: householdID) {
+        guard let householdID = session.householdID else {
+            loadFailed = true
+            return
+        }
+
+        do {
+            let plans = try await repository.plans(householdID: householdID)
             plan = plans.first { $0.id == planID }
+            loadFailed = plan == nil
+        } catch {
+            loadFailed = true
+            session.errorMessage = "Couldn’t open that plan. \(error.localizedDescription)"
         }
     }
 }
