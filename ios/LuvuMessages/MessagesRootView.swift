@@ -43,39 +43,6 @@ struct MessagesRootView: View {
                     .foregroundStyle(cocoa.opacity(0.58))
             }
 
-            if model.editingItemID == nil && model.isConnected {
-                HStack(spacing: 8) {
-                    ForEach(MessagesModel.Mode.allCases, id: \.self) { mode in
-                        Button(mode.rawValue) {
-                            model.mode = mode
-                            model.reset()
-                        }
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(
-                            model.mode == mode
-                                ? .white
-                                : Color(
-                                    red: 0.36,
-                                    green: 0.24,
-                                    blue: 0.23
-                                )
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 34)
-                        .background(
-                            model.mode == mode
-                                ? Color(
-                                    red: 0.36,
-                                    green: 0.24,
-                                    blue: 0.23
-                                )
-                                : Color.white.opacity(0.78)
-                        )
-                        .clipShape(Capsule())
-                    }
-                }
-            }
-
             switch model.state {
             case .signedOut:
                 signedOut
@@ -150,11 +117,7 @@ struct MessagesRootView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
                 model.editingItemID == nil
-                    ? (
-                        model.mode == .ask
-                            ? "Ask about us"
-                            : "Add to us"
-                    )
+                    ? "What are we figuring out?"
                     : "Make a quick change"
             )
                 .font(
@@ -167,9 +130,9 @@ struct MessagesRootView: View {
 
             HStack(spacing: 10) {
                 TextField(
-                    model.mode == .ask
-                        ? "What do you want to know?"
-                        : "Dinner Friday at 7, pick up Ava at 4…",
+                    model.editingItemID == nil
+                        ? "Dinner Friday at 7, pick up Ava at 4, what time is dinner?…"
+                        : "Update the title…",
                     text: $model.text,
                     axis: .vertical
                 )
@@ -227,11 +190,7 @@ struct MessagesRootView: View {
 
             Text(
                 model.editingItemID == nil
-                    ? (
-                        model.mode == .ask
-                            ? "luvu uses only the shared context you approved, and never adds anything without you."
-                            : "Natural language is enough. You confirm before luvu saves anything."
-                    )
+                    ? "Just say it naturally. luvu figures out whether you’re adding something or asking about your shared life. You still confirm before anything is saved."
                     : "This updates the existing luvu bubble — it won’t create a duplicate."
             )
             .font(.caption)
@@ -325,7 +284,6 @@ struct MessagesRootView: View {
 
                 Button("Ask something else") {
                     model.reset()
-                    model.mode = .ask
                 }
                 .frame(minHeight: 44)
             }
