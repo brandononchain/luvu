@@ -231,11 +231,15 @@ struct MemoriesView: View {
         loading = true
         defer { loading = false }
 
-        async let loadedMemories = try? repository.memories(householdID: householdID)
-        async let loadedCandidates = try? memoryEngine.pendingCandidates(householdID: householdID)
+        do {
+            async let loadedMemories = repository.memories(householdID: householdID)
+            async let loadedCandidates = memoryEngine.pendingCandidates(householdID: householdID)
 
-        memories = await loadedMemories ?? []
-        candidates = await loadedCandidates ?? []
+            memories = try await loadedMemories
+            candidates = try await loadedCandidates
+        } catch {
+            session.errorMessage = "Couldn’t load everything luvu remembers. \(error.localizedDescription)"
+        }
     }
 
     private func resolve(_ candidate: MemoryCandidate, accept: Bool) async {
