@@ -56,7 +56,7 @@ struct MoreView: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
 
                     privacyCard
                     dataCard
@@ -173,7 +173,7 @@ struct MoreView: View {
                         icon: "square.and.arrow.up"
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
 
                 if let exportURL {
                     ShareLink(item: exportURL) {
@@ -182,7 +182,7 @@ struct MoreView: View {
                             icon: "square.and.arrow.up"
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                 }
             }
         }

@@ -36,7 +36,7 @@ struct MemoriesView: View {
                                 .background(LuvuTheme.oat.opacity(0.58))
                                 .clipShape(Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.luvuPress)
                         .accessibilityLabel("Add memory")
                     }
                     .padding(.top, 18)
@@ -107,7 +107,7 @@ struct MemoriesView: View {
                     } label: {
                         memoryCard(memory)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .contextMenu {
                         Button("Edit") {
                             editingMemory = memory
@@ -219,7 +219,7 @@ struct MemoriesView: View {
                         .background(LuvuTheme.cocoa)
                         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .disabled(resolvingCandidateID != nil)
                 }
             }

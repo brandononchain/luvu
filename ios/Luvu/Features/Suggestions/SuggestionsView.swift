@@ -30,7 +30,7 @@ struct SuggestionsView: View {
                             .background(LuvuTheme.oat.opacity(0.56))
                             .clipShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                 }
                 .padding(.top, 14)
 
@@ -99,7 +99,7 @@ struct SuggestionsView: View {
                     .background(LuvuTheme.cocoa)
                     .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
             }
         }
     }

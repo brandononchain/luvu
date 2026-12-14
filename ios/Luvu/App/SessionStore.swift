@@ -59,16 +59,75 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    func signUp(email: String, password: String) async {
+    enum SignUpOutcome {
+        case signedIn
+        case needsEmailConfirmation
+        case alreadyRegistered
+        case failed
+    }
+
+    @discardableResult
+    func signUp(email: String, password: String) async -> SignUpOutcome {
+        errorMessage = nil
+        noticeMessage = nil
+
+        var outcome: SignUpOutcome = .failed
+
+        await perform {
+            let response = try await supabase.auth.signUp(email: email, password: password)
+
+            switch response {
+            case .session:
+                outcome = .signedIn
+            case .user(let user):
+                // Supabase answers a sign-up for an existing email with a
+                // user that has no identities and sends no email.
+                outcome = (user.identities ?? []).isEmpty
+                    ? .alreadyRegistered
+                    : .needsEmailConfirmation
+            }
+        }
+
+        switch outcome {
+        case .needsEmailConfirmation:
+            noticeMessage = "Check your email to confirm your account, then come back to luvu and sign in."
+        case .alreadyRegistered:
+            noticeMessage = "That email already has a luvu account. Sign in instead, or tap “Forgot password?” to reset it."
+        case .signedIn, .failed:
+            break
+        }
+
+        return outcome
+    }
+
+    /// Emails a password-reset code to `email`.
+    func sendPasswordReset(email: String) async -> Bool {
+        errorMessage = nil
+        noticeMessage = nil
+
+        var sent = false
+        await perform {
+            try await supabase.auth.resetPasswordForEmail(email)
+            sent = true
+        }
+        return sent
+    }
+
+    /// Verifies the emailed reset code, then sets the new password.
+    /// A successful verify signs the user in.
+    func resetPassword(email: String, code: String, newPassword: String) async {
         errorMessage = nil
         noticeMessage = nil
 
         await perform {
-            _ = try await supabase.auth.signUp(email: email, password: password)
-        }
-
-        if errorMessage == nil && supabase.auth.currentSession == nil {
-            noticeMessage = "Check your email to confirm your account, then come back to luvu and sign in."
+            _ = try await supabase.auth.verifyOTP(
+                email: email,
+                token: code,
+                type: .recovery
+            )
+            _ = try await supabase.auth.update(
+                user: UserAttributes(password: newPassword)
+            )
         }
     }
 
@@ -667,6 +726,14 @@ final class SessionStore: ObservableObject {
 
         if lower.contains("invalid login credentials") || lower.contains("invalid credentials") {
             return "That email and password don’t match. Try again."
+        }
+
+        if lower.contains("token has expired") || lower.contains("otp") && lower.contains("invalid") {
+            return "That code is wrong or has expired. Request a new one and try again."
+        }
+
+        if lower.contains("should be different") {
+            return "Choose a password you haven’t used for luvu before."
         }
 
         if lower.contains("email not confirmed") {

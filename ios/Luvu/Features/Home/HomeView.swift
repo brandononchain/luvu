@@ -137,7 +137,7 @@ struct HomeView: View {
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .disabled(cleanCapture.isEmpty || session.isWorking)
                     .accessibilityLabel("Add to luvu")
                 }
@@ -156,7 +156,7 @@ struct HomeView: View {
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(LuvuTheme.cocoa)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                 }
             }
         }

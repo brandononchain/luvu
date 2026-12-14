@@ -6,10 +6,13 @@ struct AuthView: View {
     private enum Mode: Equatable {
         case signIn
         case create
+        case resetRequest
+        case resetConfirm
     }
 
     @State private var email = ""
     @State private var password = ""
+    @State private var resetCode = ""
     @State private var mode: Mode = .signIn
     @State private var showEmail = false
     @FocusState private var focusedField: Field?
@@ -17,6 +20,7 @@ struct AuthView: View {
     private enum Field {
         case email
         case password
+        case code
     }
 
     var body: some View {
@@ -24,11 +28,13 @@ struct AuthView: View {
             VStack(spacing: 22) {
                 brandHeader
                     .padding(.top, 26)
+                    .luvuAppear()
 
                 AppleSignInView()
+                    .luvuAppear(delay: 0.08)
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(LuvuMotion.standard) {
                         showEmail.toggle()
                         if !showEmail { focusedField = nil }
                     }
@@ -42,7 +48,8 @@ struct AuthView: View {
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(LuvuTheme.textSecondary)
 
-                        Image(systemName: showEmail ? "chevron.up" : "chevron.down")
+                        Image(systemName: "chevron.down")
+                            .rotationEffect(.degrees(showEmail ? 180 : 0))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(LuvuTheme.textSecondary)
 
@@ -51,27 +58,25 @@ struct AuthView: View {
                             .frame(height: 1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
                 .frame(minHeight: 34)
+                .luvuAppear(delay: 0.14)
 
                 if showEmail {
                     emailForm
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(LuvuMotion.reveal)
                 }
 
                 privacyNote
                     .padding(.top, showEmail ? 2 : 8)
+                    .luvuAppear(delay: 0.2)
             }
         }
     }
 
     private var brandHeader: some View {
         VStack(spacing: 10) {
-            Image("BrandWordmark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 132, height: 54)
-                .accessibilityLabel("luvu")
+            LuvuWordmark(height: 50)
 
             Text("less managing. more us.")
                 .font(.system(size: 31, weight: .medium, design: .serif))
@@ -89,19 +94,23 @@ struct AuthView: View {
 
     private var emailForm: some View {
         LuvuCard(padding: 18) {
+            emailFormContent
+                .animation(LuvuMotion.standard, value: mode)
+        }
+    }
+
+    private var emailFormContent: some View {
+        Group {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(mode == .create ? "Create your account" : "Welcome back")
+                    Text(formTitle)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(LuvuTheme.cocoa)
 
-                    Text(
-                        mode == .create
-                            ? "You’ll connect with your person in the next step."
-                            : "Sign in to get back to your shared luvu."
-                    )
-                    .font(.system(size: 13))
-                    .foregroundStyle(LuvuTheme.textSecondary)
+                    Text(formSubtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(LuvuTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 TextField("Email", text: $email)
@@ -110,50 +119,117 @@ struct AuthView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focusedField, equals: .email)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .password }
+                    .submitLabel(mode == .resetRequest ? .send : .next)
+                    .onSubmit {
+                        if mode == .resetRequest {
+                            submit()
+                        } else {
+                            focusedField = mode == .resetConfirm ? .code : .password
+                        }
+                    }
+                    .disabled(mode == .resetConfirm)
+                    .opacity(mode == .resetConfirm ? 0.6 : 1)
                     .luvuInput()
 
-                SecureField("Password", text: $password)
-                    .textContentType(mode == .create ? .newPassword : .password)
-                    .focused($focusedField, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit { submitEmail() }
-                    .luvuInput()
+                if mode == .resetConfirm {
+                    TextField("Code from your email", text: $resetCode)
+                        .textContentType(.oneTimeCode)
+                        .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .code)
+                        .luvuInput()
+                }
 
-                if mode == .create {
+                if mode != .resetRequest {
+                    SecureField(mode == .resetConfirm ? "New password" : "Password", text: $password)
+                        .textContentType(mode == .signIn ? .password : .newPassword)
+                        .focused($focusedField, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit { submit() }
+                        .luvuInput()
+                }
+
+                if mode == .create || mode == .resetConfirm {
                     Text("Use at least 6 characters.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(LuvuTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Button(action: submitEmail) {
+                Button(action: submit) {
                     LuvuPrimaryButtonLabel(
-                        title: mode == .create ? "Create account" : "Sign in",
+                        title: primaryTitle,
                         loading: session.isWorking
                     )
                 }
-                .buttonStyle(.plain)
-                .disabled(!emailFormIsValid || session.isWorking)
-                .opacity(emailFormIsValid ? 1 : 0.58)
+                .buttonStyle(.luvuPress)
+                .disabled(!formIsValid || session.isWorking)
+                .opacity(formIsValid ? 1 : 0.58)
 
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        mode = mode == .create ? .signIn : .create
+                if mode == .signIn {
+                    secondaryButton("Forgot password?") {
+                        password = ""
+                        mode = .resetRequest
                     }
-                } label: {
-                    Text(
-                        mode == .create
-                            ? "Already have an account? Sign in"
-                            : "New to luvu? Create an account"
-                    )
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(LuvuTheme.cocoa)
-                    .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.plain)
+
+                switch mode {
+                case .signIn:
+                    secondaryButton("New to luvu? Create an account") { mode = .create }
+                case .create:
+                    secondaryButton("Already have an account? Sign in") { mode = .signIn }
+                case .resetRequest:
+                    secondaryButton("Back to sign in") { mode = .signIn }
+                case .resetConfirm:
+                    secondaryButton("Send a new code") {
+                        resetCode = ""
+                        mode = .resetRequest
+                    }
+                    secondaryButton("Back to sign in") {
+                        resetCode = ""
+                        password = ""
+                        mode = .signIn
+                    }
+                }
             }
+        }
+    }
+
+    private func secondaryButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(LuvuMotion.standard) { action() }
+        } label: {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(LuvuTheme.cocoa)
+                .frame(maxWidth: .infinity, minHeight: 40)
+        }
+        .buttonStyle(.luvuPress)
+    }
+
+    private var formTitle: String {
+        switch mode {
+        case .signIn: "Welcome back"
+        case .create: "Create your account"
+        case .resetRequest: "Reset your password"
+        case .resetConfirm: "Check your email"
+        }
+    }
+
+    private var formSubtitle: String {
+        switch mode {
+        case .signIn: "Sign in to get back to your shared luvu."
+        case .create: "You’ll connect with your person in the next step."
+        case .resetRequest: "We’ll email you a code to set a new password."
+        case .resetConfirm: "Enter the code we sent and choose a new password."
+        }
+    }
+
+    private var primaryTitle: String {
+        switch mode {
+        case .signIn: "Sign in"
+        case .create: "Create account"
+        case .resetRequest: "Email me a code"
+        case .resetConfirm: "Set new password"
         }
     }
 
@@ -174,25 +250,44 @@ struct AuthView: View {
         .padding(.horizontal, 4)
     }
 
-    private var emailFormIsValid: Bool {
-        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleanEmail.contains("@") && cleanEmail.contains(".") && password.count >= 6
+    private var cleanEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func submitEmail() {
-        guard emailFormIsValid, !session.isWorking else { return }
+    private var formIsValid: Bool {
+        let emailOK = cleanEmail.contains("@") && cleanEmail.contains(".")
+        switch mode {
+        case .signIn, .create:
+            return emailOK && password.count >= 6
+        case .resetRequest:
+            return emailOK
+        case .resetConfirm:
+            return emailOK && resetCode.filter(\.isNumber).count >= 6 && password.count >= 6
+        }
+    }
+
+    private func submit() {
+        guard formIsValid, !session.isWorking else { return }
         focusedField = nil
 
         Task {
-            if mode == .create {
-                await session.signUp(
-                    email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                    password: password
-                )
-            } else {
-                await session.signIn(
-                    email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                    password: password
+            switch mode {
+            case .signIn:
+                await session.signIn(email: cleanEmail, password: password)
+            case .create:
+                if await session.signUp(email: cleanEmail, password: password) == .alreadyRegistered {
+                    withAnimation(LuvuMotion.standard) { mode = .signIn }
+                }
+            case .resetRequest:
+                if await session.sendPasswordReset(email: cleanEmail) {
+                    withAnimation(LuvuMotion.standard) { mode = .resetConfirm }
+                    focusedField = .code
+                }
+            case .resetConfirm:
+                await session.resetPassword(
+                    email: cleanEmail,
+                    code: resetCode.filter(\.isNumber),
+                    newPassword: password
                 )
             }
         }

@@ -35,7 +35,7 @@ struct MessagesCompactView: View {
                     .stroke(Color(red: 0.918, green: 0.875, blue: 0.831).opacity(0.8), lineWidth: 1)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.luvuPress)
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .environment(\.colorScheme, .light)

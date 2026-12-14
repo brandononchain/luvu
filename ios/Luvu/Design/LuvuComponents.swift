@@ -144,3 +144,78 @@ extension View {
             }
     }
 }
+
+// MARK: - Brand
+
+struct LuvuWordmark: View {
+    var height: CGFloat = 40
+
+    var body: some View {
+        Image("BrandWordmark")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("luvu")
+    }
+}
+
+// MARK: - Motion
+
+enum LuvuMotion {
+    /// Default UI spring: quick, soft settle.
+    static let standard = Animation.spring(response: 0.36, dampingFraction: 0.86)
+    /// Small state flips (toggles, chevrons, inline reveals).
+    static let quick = Animation.spring(response: 0.26, dampingFraction: 0.9)
+    /// Screen-level changes (auth → pairing → home).
+    static let screen = Animation.spring(response: 0.5, dampingFraction: 0.9)
+
+    static let reveal = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.98, anchor: .top)),
+        removal: .opacity
+    )
+
+    static let screenChange = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .offset(y: 14)),
+        removal: .opacity
+    )
+}
+
+/// Soft press feedback for every tappable luvu surface.
+struct LuvuPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed && !reduceMotion && isEnabled ? 0.97 : 1)
+            .opacity(configuration.isPressed && isEnabled ? 0.86 : 1)
+            .animation(LuvuMotion.quick, value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == LuvuPressStyle {
+    static var luvuPress: LuvuPressStyle { LuvuPressStyle() }
+}
+
+/// Fades and lifts content in on first appearance.
+struct LuvuAppear: ViewModifier {
+    var delay: Double = 0
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 10)
+            .onAppear {
+                withAnimation(LuvuMotion.standard.delay(delay)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func luvuAppear(delay: Double = 0) -> some View {
+        modifier(LuvuAppear(delay: delay))
+    }
+}

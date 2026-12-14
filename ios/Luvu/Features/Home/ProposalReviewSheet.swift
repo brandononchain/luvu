@@ -108,7 +108,7 @@ struct ProposalReviewSheet: View {
                         icon: "heart"
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
                 .disabled(session.isWorking)
             }
         }

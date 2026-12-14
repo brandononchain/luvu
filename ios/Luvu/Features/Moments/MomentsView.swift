@@ -114,7 +114,7 @@ struct MomentsView: View {
                     .background(LuvuTheme.cocoa)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
                 .disabled(cleanNote.isEmpty)
             }
         }

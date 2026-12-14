@@ -7,22 +7,26 @@ struct RootView: View {
         Group {
             switch session.phase {
             case .loading:
-                ProgressView()
-                    .tint(LuvuTheme.cocoa)
+                LaunchView()
+                    .transition(.opacity)
 
             case .signedOut:
                 AuthView()
+                    .transition(LuvuMotion.screenChange)
 
             case .needsPairing:
                 PairingView()
+                    .transition(LuvuMotion.screenChange)
 
             case .ready:
                 SharedLifeTabView()
+                    .transition(LuvuMotion.screenChange)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LuvuTheme.ivory.ignoresSafeArea())
         .foregroundStyle(LuvuTheme.cocoa)
-        .animation(.easeInOut(duration: 0.2), value: session.phase)
+        .animation(LuvuMotion.screen, value: session.phase)
         .onOpenURL { url in
             session.handle(url: url)
         }
@@ -48,5 +52,24 @@ struct RootView: View {
         } message: {
             Text(session.noticeMessage ?? "")
         }
+    }
+}
+
+/// Calm branded launch state while the session restores.
+private struct LaunchView: View {
+    @State private var breathing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        LuvuWordmark(height: 44)
+            .opacity(breathing ? 1 : 0.55)
+            .scaleEffect(breathing || reduceMotion ? 1 : 0.97)
+            .onAppear {
+                guard !reduceMotion else { breathing = true; return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                    breathing = true
+                }
+            }
+            .accessibilityLabel("Loading luvu")
     }
 }

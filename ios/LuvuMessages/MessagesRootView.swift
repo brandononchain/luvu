@@ -43,6 +43,7 @@ struct MessagesRootView: View {
                     .foregroundStyle(cocoa.opacity(0.58))
             }
 
+            Group {
             switch model.state {
             case .signedOut:
                 signedOut
@@ -79,7 +80,11 @@ struct MessagesRootView: View {
                     }
                 }
             }
+            }
+            .transition(MessagesMotion.swap)
+            .id(stateKey)
         }
+        .animation(MessagesMotion.standard, value: stateKey)
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(cocoa)
@@ -88,6 +93,18 @@ struct MessagesRootView: View {
         .environment(\.colorScheme, .light)
         .task {
             model.reloadSession()
+        }
+    }
+
+    /// Identity for state-change transitions.
+    private var stateKey: String {
+        switch model.state {
+        case .signedOut: "signedOut"
+        case .ready: "ready"
+        case .loading: "loading"
+        case .review: "review"
+        case .agent: "agent"
+        case .error: "error"
         }
     }
 

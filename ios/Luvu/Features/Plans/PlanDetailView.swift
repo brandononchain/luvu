@@ -127,7 +127,7 @@ struct PlanDetailView: View {
                             .background(LuvuTheme.oat.opacity(0.52))
                             .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.luvuPress)
                         .disabled(savingTiming || addingCalendar)
 
                         Button {
@@ -147,7 +147,7 @@ struct PlanDetailView: View {
                             .background(LuvuTheme.cocoa)
                             .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.luvuPress)
                         .disabled(savingTiming || addingCalendar)
                     }
                 }
@@ -189,7 +189,7 @@ struct PlanDetailView: View {
                             }
                             .frame(minHeight: 36)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.luvuPress)
                     }
 
                     Divider().overlay(LuvuTheme.oat)
@@ -212,7 +212,7 @@ struct PlanDetailView: View {
                             .background(LuvuTheme.dustyRose)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .disabled(cleanTask.isEmpty)
                 }
             }
@@ -238,7 +238,7 @@ struct PlanDetailView: View {
                         icon: savedMoment ? "heart.fill" : "heart"
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.luvuPress)
                 .disabled(savedMoment)
             }
         }

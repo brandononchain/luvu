@@ -18,7 +18,7 @@ struct SharedItemRow: View {
                         .frame(width: 18, height: 18)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.luvuPress)
             .accessibilityLabel("Mark \(item.title) complete")
 
             VStack(alignment: .leading, spacing: 6) {

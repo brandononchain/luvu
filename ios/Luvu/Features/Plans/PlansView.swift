@@ -37,7 +37,7 @@ struct PlansView: View {
                                 } label: {
                                     planCard(plan)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.luvuPress)
                             }
                         }
                     }

@@ -101,7 +101,7 @@ struct PairingView: View {
                     detail: "I’m setting us up and will send the invite."
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.luvuPress)
 
             Button {
                 withAnimation(.easeInOut(duration: 0.18)) {
@@ -114,7 +114,7 @@ struct PairingView: View {
                     detail: "My person already sent me an invite code."
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.luvuPress)
         }
     }
 
@@ -194,7 +194,7 @@ struct PairingView: View {
                             loading: session.isWorking
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .disabled(!joinFormIsValid || session.isWorking)
                 } else {
                     Button(action: startHousehold) {
@@ -204,7 +204,7 @@ struct PairingView: View {
                             loading: session.isWorking
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luvuPress)
                     .disabled(cleanName.isEmpty || session.isWorking)
                 }
 
