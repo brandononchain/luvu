@@ -181,13 +181,7 @@ struct MessagesRootView: View {
                             )
                         )
                         .frame(width: 50, height: 50)
-                        .background(
-                            Color(
-                                red: 0.87,
-                                green: 0.65,
-                                blue: 0.64
-                            )
-                        )
+                        .background(cocoa)
                         .foregroundStyle(.white)
                         .clipShape(
                             RoundedRectangle(
@@ -247,17 +241,9 @@ struct MessagesRootView: View {
                     id: \.offset
                 ) { _, action in
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(action.kind.rawValue.capitalized)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-
-                            Spacer()
-
-                            Text("\(Int(action.confidence * 100))%")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(action.kind.rawValue.capitalized)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
 
                         Text(action.title)
                             .font(.headline)
@@ -342,8 +328,12 @@ struct MessagesRootView: View {
                                 Text("·")
                                 Text(
                                     startsAt.formatted(
-                                        date: .omitted,
-                                        time: .shortened
+                                        .dateTime
+                                            .weekday(.abbreviated)
+                                            .month(.abbreviated)
+                                            .day()
+                                            .hour()
+                                            .minute()
                                     )
                                 )
                             }
@@ -366,6 +356,8 @@ struct MessagesRootView: View {
                                     await model.confirm(
                                         proposal
                                     ) {
+                                    UINotificationFeedbackGenerator()
+                                        .notificationOccurred(.success)
                                     onSendCard(
                                         item.id,
                                         item.title

@@ -184,12 +184,18 @@ final class MessagesViewController: MSMessagesAppViewController {
         message.url = LuvuDeepLink.sharedItem(id).url
         message.summaryText = title
 
-        conversation.insert(message) { error in
+        conversation.insert(message) { [weak self] error in
             #if DEBUG
             if let error {
                 print("luvu live message insertion failed: \(error.localizedDescription)")
             }
             #endif
+            guard error == nil else { return }
+            // Collapse so the staged luvu card is visible in the compose field,
+            // ready to send — the native iMessage app pattern.
+            DispatchQueue.main.async {
+                self?.requestPresentationStyle(.compact)
+            }
         }
     }
 
