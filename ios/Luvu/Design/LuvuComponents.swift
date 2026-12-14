@@ -161,6 +161,7 @@ struct LuvuWordmark: View {
 
 // MARK: - Motion
 
+@MainActor
 enum LuvuMotion {
     /// Default UI spring: quick, soft settle.
     static let standard = Animation.spring(response: 0.36, dampingFraction: 0.86)

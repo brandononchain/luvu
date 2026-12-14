@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Motion + press feedback for the Messages extension (mirrors the app's LuvuMotion).
+@MainActor
 enum MessagesMotion {
     static let standard = Animation.spring(response: 0.36, dampingFraction: 0.86)
     static let quick = Animation.spring(response: 0.26, dampingFraction: 0.9)
