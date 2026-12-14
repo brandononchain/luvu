@@ -23,6 +23,7 @@ final class SessionStore: ObservableObject {
     @Published var deepLinkedItemID: UUID?
     @Published var deepLinkedPlanID: UUID?
     @Published var sharedLifeRevision = 0
+    @Published var needsNewPassword = false
 
     private let supabase = SupabaseProvider.client
     private let memoryEngine = MemoryEngineService()
@@ -74,7 +75,11 @@ final class SessionStore: ObservableObject {
         var outcome: SignUpOutcome = .failed
 
         await perform {
-            let response = try await supabase.auth.signUp(email: email, password: password)
+            let response = try await supabase.auth.signUp(
+                email: email,
+                password: password,
+                redirectTo: Self.authCallbackURL
+            )
 
             switch response {
             case .session:
@@ -90,7 +95,7 @@ final class SessionStore: ObservableObject {
 
         switch outcome {
         case .needsEmailConfirmation:
-            noticeMessage = "Check your email to confirm your account, then come back to luvu and sign in."
+            noticeMessage = "Check your email and tap the confirmation link on this iPhone — it’ll bring you right back into luvu."
         case .alreadyRegistered:
             noticeMessage = "That email already has a luvu account. Sign in instead, or tap “Forgot password?” to reset it."
         case .signedIn, .failed:
@@ -100,34 +105,60 @@ final class SessionStore: ObservableObject {
         return outcome
     }
 
-    /// Emails a password-reset code to `email`.
+    /// Where Supabase email links (confirm sign-up, reset password) send people.
+    /// Must be in Supabase Auth → URL Configuration → Redirect URLs.
+    static let authCallbackURL = URL(string: "luvu://auth-callback")!
+    private static let pendingRecoveryKey = "luvu.pendingPasswordRecovery"
+
+    /// Emails a password-reset link that opens luvu on this iPhone.
     func sendPasswordReset(email: String) async -> Bool {
         errorMessage = nil
         noticeMessage = nil
 
         var sent = false
         await perform {
-            try await supabase.auth.resetPasswordForEmail(email)
+            try await supabase.auth.resetPasswordForEmail(
+                email,
+                redirectTo: Self.authCallbackURL
+            )
             sent = true
+        }
+
+        if sent {
+            UserDefaults.standard.set(true, forKey: Self.pendingRecoveryKey)
         }
         return sent
     }
 
-    /// Verifies the emailed reset code, then sets the new password.
-    /// A successful verify signs the user in.
-    func resetPassword(email: String, code: String, newPassword: String) async {
+    /// Sets a new password for the signed-in (recovering) user.
+    func setNewPassword(_ newPassword: String) async -> Bool {
         errorMessage = nil
-        noticeMessage = nil
+        var updated = false
 
         await perform {
-            _ = try await supabase.auth.verifyOTP(
-                email: email,
-                token: code,
-                type: .recovery
-            )
             _ = try await supabase.auth.update(
                 user: UserAttributes(password: newPassword)
             )
+            updated = true
+        }
+
+        if updated {
+            needsNewPassword = false
+            noticeMessage = "Your password is updated. You’re signed in."
+        }
+        return updated
+    }
+
+    private func handleAuthCallback(_ url: URL) async {
+        do {
+            _ = try await supabase.auth.session(from: url)
+
+            if UserDefaults.standard.bool(forKey: Self.pendingRecoveryKey) {
+                UserDefaults.standard.removeObject(forKey: Self.pendingRecoveryKey)
+                needsNewPassword = true
+            }
+        } catch {
+            errorMessage = "That link has expired or was opened on a different device. Request a new one from luvu on this iPhone."
         }
     }
 
@@ -448,6 +479,11 @@ final class SessionStore: ObservableObject {
     }
 
     func handle(url: URL) {
+        if url.scheme == Self.authCallbackURL.scheme, url.host == Self.authCallbackURL.host {
+            Task { await handleAuthCallback(url) }
+            return
+        }
+
         guard let link = LuvuDeepLink(url: url) else { return }
         switch link {
         case .sharedItem(let id):
@@ -726,10 +762,6 @@ final class SessionStore: ObservableObject {
 
         if lower.contains("invalid login credentials") || lower.contains("invalid credentials") {
             return "That email and password don’t match. Try again."
-        }
-
-        if lower.contains("token has expired") || lower.contains("otp") && lower.contains("invalid") {
-            return "That code is wrong or has expired. Request a new one and try again."
         }
 
         if lower.contains("should be different") {

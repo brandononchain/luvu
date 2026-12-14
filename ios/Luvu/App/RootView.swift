@@ -30,6 +30,10 @@ struct RootView: View {
         .onOpenURL { url in
             session.handle(url: url)
         }
+        .sheet(isPresented: $session.needsNewPassword) {
+            SetNewPasswordSheet()
+                .environmentObject(session)
+        }
         .alert(
             "Something went wrong",
             isPresented: Binding(

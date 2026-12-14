@@ -7,12 +7,11 @@ struct AuthView: View {
         case signIn
         case create
         case resetRequest
-        case resetConfirm
+        case resetSent
     }
 
     @State private var email = ""
     @State private var password = ""
-    @State private var resetCode = ""
     @State private var mode: Mode = .signIn
     @State private var showEmail = false
     @FocusState private var focusedField: Field?
@@ -20,7 +19,6 @@ struct AuthView: View {
     private enum Field {
         case email
         case password
-        case code
     }
 
     var body: some View {
@@ -124,23 +122,15 @@ struct AuthView: View {
                         if mode == .resetRequest {
                             submit()
                         } else {
-                            focusedField = mode == .resetConfirm ? .code : .password
+                            focusedField = .password
                         }
                     }
-                    .disabled(mode == .resetConfirm)
-                    .opacity(mode == .resetConfirm ? 0.6 : 1)
+                    .disabled(mode == .resetSent)
+                    .opacity(mode == .resetSent ? 0.6 : 1)
                     .luvuInput()
 
-                if mode == .resetConfirm {
-                    TextField("Code from your email", text: $resetCode)
-                        .textContentType(.oneTimeCode)
-                        .keyboardType(.numberPad)
-                        .focused($focusedField, equals: .code)
-                        .luvuInput()
-                }
-
-                if mode != .resetRequest {
-                    SecureField(mode == .resetConfirm ? "New password" : "Password", text: $password)
+                if mode == .signIn || mode == .create {
+                    SecureField("Password", text: $password)
                         .textContentType(mode == .signIn ? .password : .newPassword)
                         .focused($focusedField, equals: .password)
                         .submitLabel(.go)
@@ -148,22 +138,24 @@ struct AuthView: View {
                         .luvuInput()
                 }
 
-                if mode == .create || mode == .resetConfirm {
+                if mode == .create {
                     Text("Use at least 6 characters.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(LuvuTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Button(action: submit) {
-                    LuvuPrimaryButtonLabel(
-                        title: primaryTitle,
-                        loading: session.isWorking
-                    )
+                if mode != .resetSent {
+                    Button(action: submit) {
+                        LuvuPrimaryButtonLabel(
+                            title: primaryTitle,
+                            loading: session.isWorking
+                        )
+                    }
+                    .buttonStyle(.luvuPress)
+                    .disabled(!formIsValid || session.isWorking)
+                    .opacity(formIsValid ? 1 : 0.58)
                 }
-                .buttonStyle(.luvuPress)
-                .disabled(!formIsValid || session.isWorking)
-                .opacity(formIsValid ? 1 : 0.58)
 
                 if mode == .signIn {
                     secondaryButton("Forgot password?") {
@@ -179,16 +171,9 @@ struct AuthView: View {
                     secondaryButton("Already have an account? Sign in") { mode = .signIn }
                 case .resetRequest:
                     secondaryButton("Back to sign in") { mode = .signIn }
-                case .resetConfirm:
-                    secondaryButton("Send a new code") {
-                        resetCode = ""
-                        mode = .resetRequest
-                    }
-                    secondaryButton("Back to sign in") {
-                        resetCode = ""
-                        password = ""
-                        mode = .signIn
-                    }
+                case .resetSent:
+                    secondaryButton("Send another link") { mode = .resetRequest }
+                    secondaryButton("Back to sign in") { mode = .signIn }
                 }
             }
         }
@@ -211,7 +196,7 @@ struct AuthView: View {
         case .signIn: "Welcome back"
         case .create: "Create your account"
         case .resetRequest: "Reset your password"
-        case .resetConfirm: "Check your email"
+        case .resetSent: "Check your email"
         }
     }
 
@@ -219,8 +204,8 @@ struct AuthView: View {
         switch mode {
         case .signIn: "Sign in to get back to your shared luvu."
         case .create: "You’ll connect with your person in the next step."
-        case .resetRequest: "We’ll email you a code to set a new password."
-        case .resetConfirm: "Enter the code we sent and choose a new password."
+        case .resetRequest: "We’ll email you a link to set a new password."
+        case .resetSent: "Open the email on this iPhone and tap the link. luvu will open so you can choose a new password."
         }
     }
 
@@ -228,8 +213,8 @@ struct AuthView: View {
         switch mode {
         case .signIn: "Sign in"
         case .create: "Create account"
-        case .resetRequest: "Email me a code"
-        case .resetConfirm: "Set new password"
+        case .resetRequest: "Email me a reset link"
+        case .resetSent: ""
         }
     }
 
@@ -261,8 +246,8 @@ struct AuthView: View {
             return emailOK && password.count >= 6
         case .resetRequest:
             return emailOK
-        case .resetConfirm:
-            return emailOK && resetCode.filter(\.isNumber).count >= 6 && password.count >= 6
+        case .resetSent:
+            return false
         }
     }
 
@@ -280,15 +265,10 @@ struct AuthView: View {
                 }
             case .resetRequest:
                 if await session.sendPasswordReset(email: cleanEmail) {
-                    withAnimation(LuvuMotion.standard) { mode = .resetConfirm }
-                    focusedField = .code
+                    withAnimation(LuvuMotion.standard) { mode = .resetSent }
                 }
-            case .resetConfirm:
-                await session.resetPassword(
-                    email: cleanEmail,
-                    code: resetCode.filter(\.isNumber),
-                    newPassword: password
-                )
+            case .resetSent:
+                break
             }
         }
     }
