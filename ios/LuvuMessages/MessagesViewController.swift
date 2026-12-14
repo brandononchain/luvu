@@ -72,9 +72,15 @@ final class MessagesViewController: MSMessagesAppViewController {
         switch presentationStyle {
         case .compact:
             host.rootView = AnyView(
-                MessagesCompactView { [weak self] in
-                    self?.requestPresentationStyle(.expanded)
-                }
+                MessagesCompactView(
+                    onExpand: { [weak self] in
+                        self?.requestPresentationStyle(.expanded)
+                    },
+                    onExpandWithDraft: { [weak self] draft in
+                        self?.pendingDraft = draft
+                        self?.requestPresentationStyle(.expanded)
+                    }
+                )
             )
 
         case .expanded:

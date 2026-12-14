@@ -1,43 +1,84 @@
 import SwiftUI
 
+/// Compact drawer: fills the drawer in brand ivory, with one obvious
+/// entry point and a one-tap paste for text copied from the chat.
 struct MessagesCompactView: View {
     let onExpand: () -> Void
+    let onExpandWithDraft: (String) -> Void
 
     var body: some View {
-        Button(action: onExpand) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
                 Image("BrandWordmark")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 58, height: 25)
+                    .frame(height: 24)
                     .accessibilityLabel("luvu")
-
-                Rectangle()
-                    .fill(Color(red: 0.867, green: 0.655, blue: 0.639))
-                    .frame(width: 1, height: 22)
-
-                Text("Add to us")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color(red: 0.361, green: 0.243, blue: 0.227))
 
                 Spacer()
 
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.361, green: 0.243, blue: 0.227))
+                Text("for the two of you")
+                    .font(.system(size: 12))
+                    .foregroundStyle(MessagesTheme.secondary)
             }
-            .padding(.horizontal, 16)
-            .frame(height: 52)
-            .background(Color(red: 0.988, green: 0.976, blue: 0.957))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Color(red: 0.918, green: 0.875, blue: 0.831).opacity(0.8), lineWidth: 1)
+
+            Button(action: onExpand) {
+                HStack(spacing: 12) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(MessagesTheme.cocoa, in: Circle())
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add to us")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(MessagesTheme.cocoa)
+                        Text("A plan, a task, or a question")
+                            .font(.system(size: 13))
+                            .foregroundStyle(MessagesTheme.secondary)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(MessagesTheme.secondary)
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 62)
+                .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(MessagesTheme.oat.opacity(0.85), lineWidth: 1)
+                }
             }
+            .buttonStyle(.luvuPress)
+
+            HStack(spacing: 10) {
+                PasteButton(payloadType: String.self) { strings in
+                    let text = strings.joined(separator: "\n")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !text.isEmpty else { return }
+                    Task { @MainActor in onExpandWithDraft(text) }
+                }
+                .buttonBorderShape(.capsule)
+                .labelStyle(.titleAndIcon)
+                .tint(MessagesTheme.cocoa)
+                .controlSize(.small)
+
+                Text("Copied something from the chat? Paste it and luvu sorts it out.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(MessagesTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.luvuPress)
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(MessagesTheme.ivory.ignoresSafeArea())
         .environment(\.colorScheme, .light)
     }
 }
