@@ -2,12 +2,13 @@ import UIKit
 import UserNotifications
 import Supabase
 
-final class PushRegistrationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+final class PushRegistrationDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+        ProposalNotifications.registerCategories()
 
         Task { @MainActor in
             let granted = try? await UNUserNotificationCenter.current()
@@ -36,6 +37,23 @@ final class PushRegistrationDelegate: NSObject, UIApplicationDelegate, UNUserNot
         #if DEBUG
         print("luvu APNs registration failed: \(error.localizedDescription)")
         #endif
+    }
+
+    /// Silent part of a partner push: refresh shared items and the luvu calendar.
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        guard
+            let household = try? CaptureService.connectedHousehold(),
+            let items = try? await CaptureService.fetchItems(
+                householdID: household.householdID,
+                userID: household.userID
+            )
+        else { return .failed }
+
+        await CalendarSync.shared.sync(items, allowPrompt: false)
+        return .newData
     }
 
     private func persist(token: String) async {

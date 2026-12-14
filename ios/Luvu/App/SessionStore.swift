@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 import Supabase
 import LuvuCore
 
@@ -15,7 +16,9 @@ final class SessionStore: ObservableObject {
     @Published var phase: Phase = .loading
     @Published var householdID: UUID?
     @Published var partnerName = "your person"
-    @Published var items: [SharedItem] = []
+    @Published var items: [SharedItem] = [] {
+        didSet { scheduleCalendarSync() }
+    }
     @Published var proposals: [SharedItemProposal] = []
     @Published var isWorking = false
     @Published var errorMessage: String?
@@ -33,9 +36,15 @@ final class SessionStore: ObservableObject {
     private var sharedLifeRealtimeTask: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
     private var realtimeHouseholdID: UUID?
+    private var calendarSyncTask: Task<Void, Never>?
 
     func bootstrap() async {
         guard authTask == nil else { return }
+
+        PendingProposals.shared.deliver = { [weak self] proposal in
+            guard let self, !self.proposals.contains(where: { $0.id == proposal.id }) else { return }
+            self.proposals.append(proposal)
+        }
 
         authTask = Task { [weak self] in
             guard let self else { return }
@@ -286,90 +295,16 @@ final class SessionStore: ObservableObject {
     func confirm(_ proposal: SharedItemProposal) async {
         guard
             let householdID,
-            let userID = supabase.auth.currentUser?.id,
-            let kind = proposal.kind.value,
-            let title = proposal.title.value
+            let userID = supabase.auth.currentUser?.id
         else { return }
 
-        let item = SharedItem(
-            householdID: householdID,
-            kind: kind,
-            title: title,
-            assignee: proposal.assignee.value ?? .unassigned,
-            dueAt: proposal.dueAt.value,
-            startsAt: proposal.startsAt.value,
-            locationName: proposal.locationName.value,
-            createdBy: userID
-        )
-
         await perform {
-            let partnerID = try await fetchPartner()?.userID
-            let record = SharedItemWriteRecord(
-                item: item,
-                currentUserID: userID,
-                partnerUserID: partnerID
+            let created = try await CaptureService.create(
+                proposal,
+                householdID: householdID,
+                userID: userID
             )
-
-            let created: SharedItemRecord = try await supabase
-                .from("shared_items")
-                .insert(record)
-                .select()
-                .single()
-                .execute()
-                .value
-
-            replace(created.domain(currentUserID: userID))
-
-            if kind == .plan {
-                let plan = Plan(
-                    householdID: householdID,
-                    title: title,
-                    notes: proposal.sourceText,
-                    startsAt: proposal.startsAt.value ?? proposal.dueAt.value,
-                    locationName: proposal.locationName.value,
-                    createdBy: userID
-                )
-
-                try await supabase
-                    .from("plans")
-                    .insert(plan)
-                    .execute()
-
-                try? await memoryEngine.indexPlan(plan)
-
-                try await supabase
-                    .from("shared_items")
-                    .update(
-                        SharedItemPlanLinkPatch(
-                            planID: plan.id
-                        )
-                    )
-                    .eq("id", value: created.id.uuidString)
-                    .execute()
-            }
-
-            if kind == .remember {
-                let memory = SharedMemory(
-                    householdID: householdID,
-                    kind: .fact,
-                    key: title,
-                    value: proposal.sourceText,
-                    visibility: .shared,
-                    sourceLabel: "Captured and confirmed in luvu",
-                    confidence: proposal.title.confidence,
-                    createdBy: userID
-                )
-                let savedMemory: SharedMemory = try await supabase
-                    .from("shared_memories")
-                    .insert(memory)
-                    .select()
-                    .single()
-                    .execute()
-                    .value
-
-                try? await memoryEngine.indexExplicitMemory(savedMemory)
-            }
-
+            replace(created)
             proposals.removeAll { $0.id == proposal.id }
         }
     }
@@ -469,6 +404,9 @@ final class SessionStore: ObservableObject {
         if let partner = try await fetchPartner() {
             partnerName = partner.displayName
             phase = .ready
+            // Paired now: (re)register so this device's push token is
+            // saved against the household for partner notifications.
+            UIApplication.shared.registerForRemoteNotifications()
         } else {
             partnerName = "your person"
             phase = .needsPairing
@@ -712,6 +650,21 @@ final class SessionStore: ObservableObject {
 
     private func bumpSharedLifeRevision() {
         sharedLifeRevision &+= 1
+    }
+
+    /// Debounced so bursts of realtime updates sync the calendar once.
+    private func scheduleCalendarSync() {
+        calendarSyncTask?.cancel()
+        calendarSyncTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled, let self else { return }
+            // Only ask for calendar access once the couple is set up.
+            await CalendarSync.shared.sync(self.items, allowPrompt: self.phase == .ready)
+        }
+    }
+
+    func syncCalendarNow() async {
+        await CalendarSync.shared.sync(items, allowPrompt: true)
     }
 
     private func replace(_ item: SharedItem) {

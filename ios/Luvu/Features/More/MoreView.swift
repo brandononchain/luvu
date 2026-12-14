@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import LuvuCore
 
 struct MoreView: View {
@@ -12,6 +13,9 @@ struct MoreView: View {
     @State private var leaving = false
     @State private var hasLoadedSettings = false
     @State private var savingSettings = false
+    @State private var calendarSyncOn = true
+    @State private var calendarDenied = false
+    @State private var showShortcutSteps = false
 
     private let settingsService = HouseholdSettingsService()
 
@@ -58,6 +62,10 @@ struct MoreView: View {
                     }
                     .buttonStyle(.luvuPress)
 
+                    calendarCard
+
+                    handsFreeCard
+
                     privacyCard
                     dataCard
                     accountCard
@@ -87,6 +95,118 @@ struct MoreView: View {
             } message: {
                 Text("This is permanent. Shared household data may remain available to the paired member.")
             }
+        }
+    }
+
+    private var calendarCard: some View {
+        LuvuCard {
+            VStack(alignment: .leading, spacing: 12) {
+                settingToggle(
+                    "Add our plans to my calendar",
+                    detail: "Anything either of you adds with a time goes on a “luvu” calendar on this iPhone, with a reminder an hour before.",
+                    isOn: $calendarSyncOn
+                )
+
+                if calendarDenied && calendarSyncOn {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        Label("Allow calendar access in Settings", systemImage: "gear")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(LuvuTheme.cocoa)
+                    }
+                    .buttonStyle(.luvuPress)
+                    .transition(.opacity)
+                }
+            }
+            .animation(LuvuMotion.standard, value: calendarDenied)
+        }
+        .task {
+            calendarSyncOn = CalendarSync.shared.isEnabled
+            calendarDenied = CalendarSync.shared.accessDenied
+        }
+        .onChange(of: calendarSyncOn) { _, isOn in
+            CalendarSync.shared.isEnabled = isOn
+            Task {
+                if isOn {
+                    await session.syncCalendarNow()
+                } else {
+                    CalendarSync.shared.removeAll()
+                }
+                calendarDenied = CalendarSync.shared.accessDenied
+            }
+        }
+    }
+
+    private var handsFreeCard: some View {
+        LuvuCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    withAnimation(LuvuMotion.standard) { showShortcutSteps.toggle() }
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "text.bubble")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(LuvuTheme.mauve)
+                            .frame(width: 42, height: 42)
+                            .background(LuvuTheme.oat.opacity(0.58))
+                            .clipShape(Circle())
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Hands-free from Messages")
+                                .font(.system(size: 16.5, weight: .semibold))
+                                .foregroundStyle(LuvuTheme.cocoa)
+                            Text("Let luvu read texts from your person and offer to add plans.")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(LuvuTheme.textSecondary)
+                                .multilineTextAlignment(.leading)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.down")
+                            .rotationEffect(.degrees(showShortcutSteps ? 180 : 0))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(LuvuTheme.mauve)
+                    }
+                }
+                .buttonStyle(.luvuPress)
+
+                if showShortcutSteps {
+                    VStack(alignment: .leading, spacing: 10) {
+                        shortcutStep(1, "Open Shortcuts → Automation → New Automation → Message.")
+                        shortcutStep(2, "Sender: choose your person. Pick “Run Immediately”.")
+                        shortcutStep(3, "Add the action “Add to luvu” and set Message to the Shortcut Input (Message content).")
+                        shortcutStep(4, "When they text a time or plan, you’ll get an “Add to us?” notification. One tap adds it for both of you.")
+
+                        Button {
+                            if let url = URL(string: "shortcuts://") {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            LuvuSecondaryButtonLabel(title: "Open Shortcuts", icon: "arrow.up.right")
+                        }
+                        .buttonStyle(.luvuPress)
+                    }
+                    .transition(LuvuMotion.reveal)
+                }
+            }
+        }
+    }
+
+    private func shortcutStep(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(LuvuTheme.dustyRose, in: Circle())
+            Text(text)
+                .font(.system(size: 13.5))
+                .foregroundStyle(LuvuTheme.cocoa)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
