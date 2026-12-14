@@ -50,8 +50,7 @@ final class MessagesModel: ObservableObject {
                 return
             }
 
-            if let expiry = snapshot.expiresAt,
-               expiry <= .now {
+            guard MessagesAPI.hasStoredSession else {
                 api = nil
                 state = .signedOut
                 return

@@ -1,10 +1,37 @@
 import Foundation
+import Auth
 import LuvuCore
 
 actor MessagesAPI {
     private let snapshot: SharedSessionSnapshot
     private let baseURL: URL
     private let apiKey: String
+    private let auth: AuthClient
+
+    /// Same session storage the companion app's Supabase client uses.
+    private static func makeAuth(baseURL: URL, apiKey: String) -> AuthClient {
+        AuthClient(
+            url: baseURL.appendingPathComponent("auth/v1"),
+            headers: ["apikey": apiKey],
+            storageKey: SharedSessionBridge.authStorageKey,
+            localStorage: KeychainLocalStorage(
+                service: SharedSessionBridge.authKeychainService,
+                accessGroup: SharedSessionBridge.appGroup
+            ),
+            autoRefreshToken: false
+        )
+    }
+
+    /// True when a signed-in session exists in the shared keychain
+    /// (it may be expired; requests refresh it on demand).
+    static var hasStoredSession: Bool {
+        guard
+            let rawURL = Bundle.main.object(forInfoDictionaryKey: "SUPABASE_URL") as? String,
+            let baseURL = URL(string: rawURL),
+            let apiKey = Bundle.main.object(forInfoDictionaryKey: "SUPABASE_ANON_KEY") as? String
+        else { return false }
+        return makeAuth(baseURL: baseURL, apiKey: apiKey).currentSession != nil
+    }
 
     init(snapshot: SharedSessionSnapshot) throws {
         guard
@@ -19,6 +46,7 @@ actor MessagesAPI {
         self.snapshot = snapshot
         self.baseURL = baseURL
         self.apiKey = apiKey
+        self.auth = Self.makeAuth(baseURL: baseURL, apiKey: apiKey)
     }
 
     // MARK: - Capture
@@ -31,7 +59,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/functions/v1/luvu-agent")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         request.httpBody = try JSONEncoder.luvu.encode(
             AgentTransportRequest(
@@ -54,7 +82,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/functions/v1/extract-shared-items")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         request.httpBody = try JSONEncoder.luvu.encode(
             ExtractionTransportRequest(
@@ -110,7 +138,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/rest/v1/shared_items")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 
         request.httpBody = try JSONEncoder.luvu.encode(
@@ -174,7 +202,7 @@ actor MessagesAPI {
     func completeItem(id: UUID) async throws -> TranscriptSnapshot {
         var request = try itemRequest(id: id)
         request.httpMethod = "PATCH"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         request.httpBody = try JSONEncoder.luvu.encode(
             TranscriptCompletionPatch(
@@ -212,7 +240,7 @@ actor MessagesAPI {
     ) async throws -> TranscriptSnapshot {
         var request = try itemRequest(id: id)
         request.httpMethod = "PATCH"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 
         request.httpBody = try JSONEncoder.luvu.encode(
@@ -249,7 +277,7 @@ actor MessagesAPI {
     ) async throws -> TranscriptSnapshot {
         var request = try itemRequest(id: id)
         request.httpMethod = "PATCH"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
         request.httpBody = try JSONEncoder.luvu.encode(
             TranscriptTitlePatch(title: title)
@@ -261,7 +289,7 @@ actor MessagesAPI {
 
     private func fetchItem(id: UUID) async throws -> TranscriptItem {
         var request = try itemRequest(id: id)
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         let data = try await perform(request)
         guard let item = try JSONDecoder.luvu
@@ -286,7 +314,7 @@ actor MessagesAPI {
         ]
 
         var request = URLRequest(url: components.url!)
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         let data = try await perform(request)
         let items = try JSONDecoder.luvu.decode(
@@ -311,7 +339,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/rest/v1/plans")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 
         request.httpBody = try JSONEncoder.luvu.encode(
@@ -363,7 +391,7 @@ actor MessagesAPI {
     ) async throws {
         var request = try itemRequest(id: itemID)
         request.httpMethod = "PATCH"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.httpBody = try JSONEncoder.luvu.encode(
             PlanLinkPatch(planID: planID)
         )
@@ -378,7 +406,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/rest/v1/shared_memories")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
         request.setValue(
             "return=representation",
             forHTTPHeaderField: "Prefer"
@@ -434,7 +462,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/functions/v1/memory-index")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         request.httpBody = try JSONEncoder.luvu.encode(
             MemoryIndexTransportRequest(
@@ -460,7 +488,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/functions/v1/observe-outcome")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         request.httpBody = try JSONEncoder.luvu.encode(
             OutcomeObservationTransportRequest(
@@ -488,7 +516,7 @@ actor MessagesAPI {
             url: baseURL.appending(path: "/functions/v1/memory-distill")
         )
         request.httpMethod = "POST"
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         request.httpBody = try JSONEncoder.luvu.encode(
             MemoryDistillTransportRequest(
@@ -557,16 +585,24 @@ actor MessagesAPI {
         ]
 
         var request = URLRequest(url: components.url!)
-        addHeaders(to: &request)
+        try await addHeaders(to: &request)
 
         let data = try await perform(request)
         return try JSONDecoder.luvu.decode([Member].self, from: data)
     }
 
-    private func addHeaders(to request: inout URLRequest) {
+    private func addHeaders(to request: inout URLRequest) async throws {
+        // Refreshes (and rotates in the shared keychain) when expired.
+        let accessToken: String
+        do {
+            accessToken = try await auth.session.accessToken
+        } catch {
+            throw APIError.signedOut
+        }
+
         request.setValue(apiKey, forHTTPHeaderField: "apikey")
         request.setValue(
-            "Bearer \(snapshot.accessToken)",
+            "Bearer \(accessToken)",
             forHTTPHeaderField: "Authorization"
         )
         request.setValue(
@@ -601,6 +637,7 @@ actor MessagesAPI {
         case invalidProposal
         case invalidResponse
         case emptyResponse
+        case signedOut
         case server(status: Int, body: String)
 
         var errorDescription: String? {
@@ -613,6 +650,8 @@ actor MessagesAPI {
                 return "luvu could not reach your shared space."
             case .emptyResponse:
                 return "luvu did not receive the saved item."
+            case .signedOut:
+                return "Open luvu to reconnect."
             case let .server(status, _):
                 return "luvu server error (\(status))."
             }

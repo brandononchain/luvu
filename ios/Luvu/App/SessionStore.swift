@@ -489,12 +489,9 @@ final class SessionStore: ObservableObject {
         }
 
         let snapshot = SharedSessionSnapshot(
-            accessToken: current.accessToken,
-            refreshToken: current.refreshToken,
             userID: current.user.id,
             householdID: householdID,
-            partnerName: partnerName,
-            expiresAt: Date(timeIntervalSince1970: current.expiresAt)
+            partnerName: partnerName
         )
         try? SharedSessionBridge.write(snapshot)
     }

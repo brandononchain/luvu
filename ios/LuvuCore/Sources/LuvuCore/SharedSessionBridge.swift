@@ -1,32 +1,33 @@
 import Foundation
 
+/// Household context the companion app shares with the Messages extension.
+///
+/// Auth tokens are deliberately NOT part of this snapshot. Both processes use
+/// one Supabase auth session stored in the shared App Group keychain
+/// (`SharedSessionBridge.authKeychainService` / `authStorageKey`), so either
+/// side can refresh it and the other immediately sees the rotated tokens.
 public struct SharedSessionSnapshot: Codable, Sendable {
-    public let accessToken: String
-    public let refreshToken: String
     public let userID: UUID
     public let householdID: UUID
     public let partnerName: String?
-    public let expiresAt: Date?
 
     public init(
-        accessToken: String,
-        refreshToken: String,
         userID: UUID,
         householdID: UUID,
-        partnerName: String?,
-        expiresAt: Date?
+        partnerName: String?
     ) {
-        self.accessToken = accessToken
-        self.refreshToken = refreshToken
         self.userID = userID
         self.householdID = householdID
         self.partnerName = partnerName
-        self.expiresAt = expiresAt
     }
 }
 
 public enum SharedSessionBridge {
     public static let appGroup = "group.my.luvu.shared"
+    /// Keychain service for the shared Supabase auth session (App Group access group).
+    public static let authKeychainService = "my.luvu.auth"
+    /// Storage key for the shared Supabase auth session.
+    public static let authStorageKey = "luvu.auth.session"
     private static let filename = "luvu-session.json"
 
     public static func write(_ snapshot: SharedSessionSnapshot) throws {

@@ -24,8 +24,6 @@ targets:
         product: Supabase
       - target: LuvuMessages
         embed: true
-    entitlements:
-      path: Luvu/Luvu.entitlements
     configFiles:
       Debug: Config/Luvu.xcconfig
       Release: Config/Luvu.xcconfig
@@ -38,6 +36,12 @@ targets:
         SWIFT_VERSION: 6.2
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        # Development APNs for direct Xcode device runs; production for archives.
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Luvu/Luvu.Debug.entitlements
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Luvu/Luvu.entitlements
     info:
       path: Luvu/Info.plist
       properties:
@@ -75,6 +79,8 @@ targets:
     dependencies:
       - package: LuvuCore
         product: LuvuCore
+      - package: Supabase
+        product: Auth
     entitlements:
       path: LuvuMessages/LuvuMessages.entitlements
     configFiles:
